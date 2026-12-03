@@ -1,13 +1,13 @@
 /**
  * Results screen: the trade ledger, opening purse → closing wealth, the
  * score, rank, streak, flair, share text, and the next step (share to the
- * pinned thread, subscribe, countdown). One end screen only — no second
+ * pinned thread, countdown). One end screen only — no second
  * screen.
  */
 import { useState } from 'react';
 import type { GameResult } from '../../shared/api';
 import { MAX_DAILY_SCORE, goodById } from '../../shared/game';
-import { postShareComment, postSubscribe, toErrorMessage } from '../lib/api';
+import { postShareComment, toErrorMessage } from '../lib/api';
 import { copyText } from '../lib/clipboard';
 import { formatAgo, formatDuration, rankLabel } from '../lib/format';
 import { notify } from '../lib/notify';
@@ -23,9 +23,6 @@ export const ResultScreen = ({ result, anonymous }: ResultScreenProps) => {
   const [sharing, setSharing] = useState(false);
   const [shared, setShared] = useState(false);
   const [shareNote, setShareNote] = useState('');
-  const [subscribing, setSubscribing] = useState(false);
-  const [subscribed, setSubscribed] = useState(false);
-  const [subscribeNote, setSubscribeNote] = useState('');
 
   const handleCopy = async () => {
     const ok = await copyText(result.shareText);
@@ -54,28 +51,6 @@ export const ResultScreen = ({ result, anonymous }: ResultScreenProps) => {
       notify('Could not post the comment — result copied instead');
     } finally {
       setSharing(false);
-    }
-  };
-
-  const handleSubscribe = async () => {
-    setSubscribing(true);
-    setSubscribeNote('');
-    try {
-      const response = await postSubscribe();
-      if (response.ok) {
-        setSubscribed(true);
-        notify("Subscribed! You'll be notified of each new daily post.");
-      } else {
-        const reason = response.reason ?? 'Could not subscribe.';
-        setSubscribeNote(reason);
-        notify(reason);
-      }
-    } catch (err) {
-      const message = toErrorMessage(err);
-      setSubscribeNote(message);
-      notify(message);
-    } finally {
-      setSubscribing(false);
     }
   };
 
@@ -208,26 +183,6 @@ export const ResultScreen = ({ result, anonymous }: ResultScreenProps) => {
       </div>
       {shareNote !== '' ? (
         <p className="mt-2 text-base text-ink-soft">{shareNote}</p>
-      ) : undefined}
-
-      {!anonymous ? (
-        <div className="mt-4 flex flex-col items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void handleSubscribe()}
-            disabled={subscribing || subscribed}
-            className="cursor-pointer rounded-full border border-vermilion px-6 py-3 font-display text-sm font-bold tracking-wide text-vermilion transition hover:bg-paper-deep active:scale-95 disabled:cursor-default disabled:opacity-50"
-          >
-            {subscribed
-              ? 'Subscribed ✓'
-              : subscribing
-                ? 'Subscribing…'
-                : '🔔 Subscribe for daily reminders'}
-          </button>
-          {subscribeNote !== '' ? (
-            <p className="text-base text-ink-soft">{subscribeNote}</p>
-          ) : undefined}
-        </div>
       ) : undefined}
 
       <div className="mt-5">

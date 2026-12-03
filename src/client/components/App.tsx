@@ -4,7 +4,7 @@
  * Flow: load today's market → read the six charts → trade up to 4 times
  * (every trade moves the live price for everyone) → ring the bell to
  * settle → result ledger with score, rank, streak, flair, and the share
- * + subscribe steps. The market keeps ticking live from other players'
+ * step. The market keeps ticking live from other players'
  * trades (a 20s refresh) even after the bell.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';

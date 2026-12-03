@@ -24,8 +24,7 @@ crowns the best merchant.
 2. Buy low, sell high. Each trade moves that good's price ±2% (net buys) plus a
    drift step set by the 3-day momentum. You have 4 trades a day.
 3. Ring the bell any time to settle. Score = `clamp(round((wealth − 100) × 25), 0, 300) + (wealth ≥ 112 ? 100 : 0)`, max 400 — a good solo day scores 200–225, perfect needs the crowd (see Scoring).
-4. Share your result as a reply to the pinned discussion comment, subscribe for
-   daily reminders, and defend your streak tomorrow.
+4. Share your result as a reply to the pinned discussion comment, and defend your streak tomorrow.
 
 Streak flair (best-effort): 3 days → 🏮 Stall Keeper · 7 days → 🏮 Master Merchant ·
 30 days → 🏮 Ember Tycoon.
@@ -48,7 +47,8 @@ stays as played; the rebalance applies from Game #2.
 **Demo video note:** the video was recorded on v0.0.3 scoring and shows
 the crowd play above as 160/400; the live game now scores the same play
 400/400. The video itself is final and untouched — only the numbers
-changed.
+changed. The video also briefly shows the in-game subscribe button,
+which was removed in v0.0.5 (see Limits).
 
 ## Screenshots (pending live playtest 3 Dec)
 
@@ -67,7 +67,7 @@ repeatable QA playtest for the new Game #1 lives in `../playtest/shots-qa/`
 | `02-board-390.png` | The market board: 6 stalls, sparklines, trend arrows, purse + trades left |
 | `03-after-trade-390.png` | After selling Jade at the crowd-pushed price |
 | `04-result-390.png` | Result: 181/400, 127 coins, PERFECT DAY, today's ledger, share buttons — recorded under v0.0.3 scoring (the same play scores 400/400 under v0.0.4) |
-| `05-result-shared-390.png` | After sharing to comments + subscribing |
+| `05-result-shared-390.png` | After sharing to comments (shot predates v0.0.5 — the subscribe button visible here was removed; see Limits) |
 | `06-leaderboard-390.png` | Daily + streak leaderboards |
 
 ## Proof table
@@ -80,11 +80,11 @@ Re-run them yourself: `npm run test`, `npm run test:types`, `npm run lint`,
 |---|---|---|
 | Unit tests (engine) | `npm run test:unit` | **30/30 pass** — prices (bounds all 50 days, drift matches 3-day momentum, ±2% per net trade, caps), rotation (50 unique, split 17/17/16, offset 1 puts a playable market on Game #1, no dead day in games 1–14, all-falling market on Game #50), scoring (v0.0.4 rebalance: every day scores above 0 solo, none reaches perfect alone, crowd reaches 112 on 41/50 days, max 400 at wealth ≥ 112), streaks, share text, YesterdayPanel first-market date derived from the epoch |
 | Rotation | `npm run verify:rotation` | **PASS** — 50 unique markets, calm 17 / brisk 17 / wild 16, day 51 repeats day 1, playability: Game #1 has 2 rising goods (Tea +1.03%, Jade +1.28%), best solo hold 200/200/200/175/225/225/175/200/175/175/100/150/175/200 for games 1–14, min 50 across all 50 days, no dead day; crowd-assisted perfect on Game #1 at wealth 120, 41/50 days reach 112 |
-| Stub test (all API routes) | `npm run test:stub` | **73/73 assertions pass** — anonymous play (stateless + browser-id), pre-epoch guard, trade valid/rejected (no coins, no holding, no trades left), ring + settle, flair milestone day 3, scheduler exactly 1 post, menu + install trigger, share-comment + pinned comment, subscribe, reinstall guard (post on Reddit + marker wiped → no second post; fresh day → exactly one post), remove-duplicate menu action (deletes only the duplicate, no-op afterwards) |
+| Stub test (all API routes) | `npm run test:stub` | **73/73 assertions pass** — anonymous play (stateless + browser-id), pre-epoch guard, trade valid/rejected (no coins, no holding, no trades left), ring + settle, flair milestone day 3, scheduler exactly 1 post, menu + install trigger, share-comment + pinned comment, subscribe API route (the UI button was removed in v0.0.5; the route stays, unused by the client), reinstall guard (post on Reddit + marker wiped → no second post; fresh day → exactly one post), remove-duplicate menu action (deletes only the duplicate, no-op afterwards) |
 | Types | `npm run test:types` | **clean** (tsc, 0 errors) |
 | Lint | `npm run lint` | **clean** (eslint, 0 errors) |
 | Build | `npm run build` | **complete** (vite, ~2s) |
-| Browser playtest | `node tools/qa-playtest.mjs` (QA script, see `tools/qa-playtest.mjs`) | **51/51 checks pass** — splash → board → 4 trades → ring → result → share → subscribe → leaderboards (390px) + ring-with-0-trades (Game #2) + 1920px desktop; 0 console errors, 0 failed requests, 0 external requests, no horizontal overflow at any step. The only page error in the run is the known local-only `ReferenceError: devvit is not defined` from the splash "Open the market" button (requestExpandedMode needs the Reddit runtime) — confirmed working in the live Reddit playtest 3 Dec 15:20 WIB; see Limits. |
+| Browser playtest | `node tools/qa-playtest.mjs` (QA script, see `tools/qa-playtest.mjs`) | **51/51 checks pass** — splash → board → 4 trades → ring → result → share → leaderboards (390px) + ring-with-0-trades (Game #2) + 1920px desktop; 0 console errors, 0 failed requests, 0 external requests, no horizontal overflow at any step. Check A30 asserts the Subscribe button is ABSENT from the result screen (removed in v0.0.5). The only page error in the run is the known local-only `ReferenceError: devvit is not defined` from the splash "Open the market" button (requestExpandedMode needs the Reddit runtime) — confirmed working in the live Reddit playtest 3 Dec 15:20 WIB; see Limits. |
 | Played result | new Game #1 (2026-12-03, Brisk) | Bought Jade @ 60 → Tea @ 21 → Rice @ 8 → sold Jade @ 64 → rang the bell: **wealth 105, score 125/400**. Crowd path on the same day (proven live via the API): buy 1 Jade @ 60, 9 crowd buys push Jade to 80, ring: **wealth 120, score 400/400, PERFECT DAY** |
 
 ## Judging Highlights
@@ -93,7 +93,7 @@ Re-run them yourself: `npm run test`, `npm run test:types`, `npm run lint`,
 |---|---|
 | **Delightful UX** | One screen, one decision at a time: 6 stall cards with a monogram seal, a 7-day sparkline, a trend word, and one big Buy / Sell pair each. The purse and the 4 trade dots are always visible; the bell shows the live settlement wealth *before* you ring it, so the end state is never a surprise. |
 | **Polish** | Paper-ledger night-market art direction (cream paper, vermilion + teal + amber ink, Zilla Slab display type, self-hosted fonts, zero external requests). Price-flash animation on every move, a stamp-in result, reduced-motion support. 390px mobile-first, no overflow, 0 console errors. |
-| **Reddity** | Built from the community outward: a live market tape (last 20 trades, anonymous), a mood meter from real buy/sell data, results shared as replies to one pinned discussion comment per post, daily + all-time streak leaderboards, streak flair, a subscribe button, and a human welcome post before any automated post. |
+| **Reddity** | Built from the community outward: a live market tape (last 20 trades, anonymous), a mood meter from real buy/sell data, results shared as replies to one pinned discussion comment per post, daily + all-time streak leaderboards, streak flair, and a human welcome post before any automated post. |
 | **Daily Content** | A true 50-day rotation seeded by day-in-cycle (never by wall-clock date, so day 51 repeats day 1 exactly): difficulty cycles Calm/Brisk/Wild 17/17/16, each day's history is a seeded walk, today's open is yesterday's close. A new post every day at 00:00 UTC, a yesterday panel, and a countdown to the next market. The rotation is shifted by `ROTATION_OFFSET = 1` so Game #1 (the demo post) plays a rising market instead of the rotation's one all-falling market, which sits on Game #50 instead. |
 
 ## Architecture
@@ -145,7 +145,7 @@ the counters are the market.
 | Daily + streak leaderboards, yesterday panel, stats, countdown | Done |
 | Streak flair (3 / 7 / 30 days, best-effort) | Done |
 | Pinned discussion comment per post; shares post as its children | Done |
-| Subscribe button (daily reminders) | Done |
+| Subscribe button (daily reminders) | **Removed in v0.0.5** — the button failed live twice with `permission not granted for [SUBSCRIBE_TO_SUBREDDIT]` (the install's platform-side grant was stale even though `devvit.json` declares it); re-installing to re-grant would have wiped Game #1 data, so the button was removed from the UI instead. The `/api/subscribe` route stays in the server, unused by the client. |
 | Anonymous play (leaderboard as "Anonymous", no streak/flair) | Done |
 | Devvit Journeys (appReady / start / progress / end, once-guards) | Done |
 | Scheduler: daily post 00:00 UTC; on-install trigger (pre-epoch guarded) | Done |
@@ -184,6 +184,15 @@ push Jade to 80, ring at wealth 120, score 400/400, PERFECT DAY.
 
 ## Limits (honest)
 
+- **No subscribe button (removed in v0.0.5, 3 Dec 2026).** The button
+  failed live twice with `permission not granted for
+  [SUBSCRIBE_TO_SUBREDDIT]` even after the v0.0.4 version-update install —
+  the install's platform-side permission grant was stale, while the code
+  and `devvit.json` were correct per the SDK. Re-installing to re-grant
+  the permission would have wiped Game #1's data, so the button was
+  removed from the result screen instead; the `/api/subscribe` route
+  stays in the server, unused. The result card still covers the
+  re-engagement loop (stats, streak, share to the pinned thread).
 - **Sound was cut.** No coin chime, no bell sound — the 3 Dec same-day
   schedule (build → submit in one day, direct order from the developer) left
   no room to record and QA audio. The bell is visual only.

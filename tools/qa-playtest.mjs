@@ -239,21 +239,19 @@ try {
     const wealthLine = t.split('\n').filter((l) => /wealth|score|coins/i.test(l)).slice(0, 6);
     console.log('  (result lines: ' + wealthLine.join(' | ') + ')');
 
-    // Share + subscribe
+    // Share (subscribe was removed in v0.0.5 — the platform permission
+    // grant was stale, so the button is gone by design; assert absence)
     const shareBtn = page.locator('button', { hasText: /Share/i }).first();
     await shareBtn.click();
     await page.waitForTimeout(1200);
     t = await page.evaluate(() => document.body.innerText);
     check('A29 share succeeds (shared state / no error)', /Shared|shared|posted/i.test(t), 'see screenshot');
     const subBtn = page.locator('button', { hasText: /Subscribe/i }).first();
-    if (await subBtn.count()) {
-      await subBtn.click();
-      await page.waitForTimeout(1200);
-      t = await page.evaluate(() => document.body.innerText);
-      check('A30 subscribe succeeds', /Subscribed|subscribed|You're in|following/i.test(t));
-    } else {
-      check('A30 subscribe button exists', false, 'no Subscribe button found on result');
-    }
+    check(
+      'A30 no Subscribe button on result (removed v0.0.5)',
+      (await subBtn.count()) === 0,
+      'Subscribe button still present'
+    );
     await page.screenshot({ path: `${SHOTS}/qa-05-result-shared-390.png` });
 
     // Leaderboard tabs incl. re-click regression (polish finding #2)
