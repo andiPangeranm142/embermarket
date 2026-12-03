@@ -50,9 +50,18 @@ const sendBadRequest = (c: Context, error: string): Response => {
 
 const sendServerError = (c: Context, error: unknown): Response => {
   console.error('Telemetry router error:', error);
+  // Divergence from the Express router (which answers 500 here): when the
+  // analytics client is unavailable — e.g. a local stub run with no Devvit
+  // runtime, where every call throws "Devvit config is not available" —
+  // this router answers 200 with the UNSPECIFIED receipt instead of 500.
+  // Telemetry is best-effort and must never surface as a player-facing
+  // error (a 500 also logs a console error in the browser for every
+  // journey event); the receipt honestly reports the event as not
+  // recorded. In the real Reddit runtime the client succeeds and returns
+  // real receipts.
   return c.json(
     { error: 'Internal server error', receipt: TELEMETRY_UNSPECIFIED_RECEIPT },
-    500
+    200
   );
 };
 

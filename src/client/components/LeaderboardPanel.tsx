@@ -140,8 +140,13 @@ export const LeaderboardPanel = () => {
       key={value}
       type="button"
       onClick={() => {
-        setLoading(true);
-        setTab(value);
+        // Only a real tab switch refetches. Clicking the active tab must
+        // be a no-op: setting loading without a tab change leaves the
+        // panel stuck on its spinner (the effect only runs on tab change).
+        if (value !== tab) {
+          setLoading(true);
+          setTab(value);
+        }
       }}
       aria-pressed={tab === value}
       className={`flex-1 cursor-pointer rounded-full px-4 py-2.5 font-display text-sm font-bold tracking-wide transition active:scale-95 ${

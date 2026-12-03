@@ -11,7 +11,7 @@
  * Stop with Ctrl-C.
  */
 import { spawn } from 'node:child_process';
-import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -48,7 +48,34 @@ await esbuild.build({
 });
 
 console.log(`Starting API server on :${API_PORT}...`);
-const api = spawn('node', [bundlePath], {
+// Optional fake clock for representative playtests (e.g. the epoch day):
+// EMBERMARKET_FAKE_DATE=2026-12-04 makes the server believe it is that day.
+const fakeDate = process.env.EMBERMARKET_FAKE_DATE;
+const spawnArgs = ['node'];
+if (fakeDate !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(fakeDate)) {
+  const preloadPath = join(OUT_DIR, 'fake-date-preload.mjs');
+  writeFileSync(
+    preloadPath,
+    `import { readFileSync } from 'node:fs';
+const RealDate = Date;
+const fakeDate = ${JSON.stringify(fakeDate)};
+const fakeNow = () => new RealDate(\`\${fakeDate}T12:00:00.000Z\`).getTime();
+class FakeDate extends RealDate {
+  constructor(...args) {
+    super(...(args.length === 0 ? [fakeNow()] : args));
+  }
+  static now() {
+    return fakeNow();
+  }
+}
+globalThis.Date = FakeDate;
+`
+  );
+  spawnArgs.push('--import', preloadPath);
+  console.log(`Fake clock: ${fakeDate}`);
+}
+spawnArgs.push(bundlePath);
+const api = spawn(spawnArgs[0], spawnArgs.slice(1), {
   env: { ...process.env, EMBERMARKET_API_PORT: String(API_PORT) },
   stdio: 'inherit',
 });

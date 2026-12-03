@@ -8,10 +8,40 @@
  *
  * Set EMBERMARKET_STUB_ANON=1 to simulate a logged-out visitor (no
  * userId): the anonymous + stateless paths run instead.
+ *
+ * Test-only identity override: a request carrying the header
+ * `x-embermarket-stub-user: <name>` is treated as a different logged-in
+ * player (userId `stub:<name>`, username `<name>`), so a playtest can
+ * simulate a crowd of buyers without extra browsers. The override is
+ * scoped to that request via AsyncLocalStorage; requests without the
+ * header see the default demo player. This header is a stub-only test
+ * hook — the real Devvit runtime never reads it.
  */
-import { createServer } from 'node:http';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { createServer as createHttpServer } from 'node:http';
 
-export { createServer };
+const identityStore = new AsyncLocalStorage();
+
+export const createServer = (optionsOrHandler, maybeHandler) => {
+  // @hono/node-server calls createServer(serverOptions, listener); accept
+  // a bare listener too, for direct node:http-style callers.
+  const handler =
+    typeof optionsOrHandler === 'function' ? optionsOrHandler : maybeHandler;
+  const options = typeof optionsOrHandler === 'function' ? {} : optionsOrHandler;
+  return createHttpServer(options, (req, res) => {
+    const stubUser = req.headers['x-embermarket-stub-user'];
+    const identity =
+      typeof stubUser === 'string' &&
+      /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(stubUser)
+        ? { userId: `stub:${stubUser}`, username: stubUser }
+        : undefined;
+    if (identity === undefined) {
+      handler(req, res);
+      return;
+    }
+    identityStore.run(identity, () => handler(req, res));
+  });
+};
 
 export const getServerPort = () =>
   Number(process.env.EMBERMARKET_API_PORT ?? 8938);
@@ -19,8 +49,12 @@ export const getServerPort = () =>
 const loggedIn = process.env.EMBERMARKET_STUB_ANON !== '1';
 
 export const context = {
-  userId: loggedIn ? 'demo-player' : undefined,
-  username: loggedIn ? 'DemoPlayer' : undefined,
+  get userId() {
+    return identityStore.getStore()?.userId ?? (loggedIn ? 'demo-player' : undefined);
+  },
+  get username() {
+    return identityStore.getStore()?.username ?? (loggedIn ? 'DemoPlayer' : undefined);
+  },
   subredditName: 'EmbermarketDaily',
   postId: 'demo-post-1',
 };
