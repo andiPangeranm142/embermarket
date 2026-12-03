@@ -385,11 +385,26 @@ try {
       `price ${silkPrice} -> ${JSON.stringify(silkAfter?.livePrice)}, net ${JSON.stringify(silkAfter?.netBuys)}`
     );
 
-    const buyJade = await api('/api/trade', {
+    const buyTea = await api('/api/trade', {
       method: 'POST',
-      body: JSON.stringify({ good: 'jade', side: 'buy' }),
+      body: JSON.stringify({ good: 'tea', side: 'buy' }),
     });
-    check('buy 1 Jade 200', buyJade.status === 200, `got ${buyJade.status}`);
+    // Day 1 is cycle 1 after the rotation offset (QA P0): Tea opens at 21
+    // and rises (+1.03%/step), Jade at 60. The purse math below is tuned
+    // to those opens — Silk 40, Tea 21, Jade 60, Rice 8.
+    const teaPrice = priceOf('tea');
+    check('buy 1 Tea 200', buyTea.status === 200, `got ${buyTea.status}`);
+    check(
+      'buy pays the pre-trade live price',
+      buyTea.body?.price === teaPrice,
+      `got ${JSON.stringify(buyTea.body?.price)} vs ${teaPrice}`
+    );
+    check(
+      'coins drop by the price, trades used 2',
+      buyTea.body?.coins === 100 - silkPrice - teaPrice &&
+        buyTea.body?.tradesUsed === 2,
+      JSON.stringify(buyTea.body)
+    );
     const buyJadeAgain = await api('/api/trade', {
       method: 'POST',
       body: JSON.stringify({ good: 'jade', side: 'buy' }),

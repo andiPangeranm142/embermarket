@@ -50,9 +50,53 @@ await esbuild.build({
 console.log(`Starting API server on :${API_PORT}...`);
 // Optional fake clock for representative playtests (e.g. the epoch day):
 // EMBERMARKET_FAKE_DATE=2026-12-03 makes the server believe it is that day.
+// With EMBERMARKET_FAKE_DATE_FILE=<path>, the server instead reads the date
+// from that file on every clock read, so a playtest script can advance the
+// date between scenarios (see tools/qa-playtest.mjs) without restarting.
+// When both are set, the file wins and is seeded with EMBERMARKET_FAKE_DATE
+// if it does not exist yet.
 const fakeDate = process.env.EMBERMARKET_FAKE_DATE;
+const fakeDateFile = process.env.EMBERMARKET_FAKE_DATE_FILE;
 const spawnArgs = ['node'];
-if (fakeDate !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(fakeDate)) {
+if (fakeDateFile !== undefined && fakeDateFile !== '') {
+  if (
+    fakeDate !== undefined &&
+    /^\d{4}-\d{2}-\d{2}$/.test(fakeDate) &&
+    !existsSync(fakeDateFile)
+  ) {
+    writeFileSync(fakeDateFile, `${fakeDate}\n`);
+  }
+  const preloadPath = join(OUT_DIR, 'fake-date-preload.mjs');
+  writeFileSync(
+    preloadPath,
+    `import { readFileSync } from 'node:fs';
+const RealDate = Date;
+const file = ${JSON.stringify(fakeDateFile)};
+const fakeNow = () => {
+  try {
+    const text = readFileSync(file, 'utf8').trim();
+    if (/^\\d{4}-\\d{2}-\\d{2}$/.test(text)) {
+      return new RealDate(\`\${text}T12:00:00.000Z\`).getTime();
+    }
+  } catch {
+    // No fake date file yet — fall through to the real clock.
+  }
+  return RealDate.now();
+};
+class FakeDate extends RealDate {
+  constructor(...args) {
+    super(...(args.length === 0 ? [fakeNow()] : args));
+  }
+  static now() {
+    return fakeNow();
+  }
+}
+globalThis.Date = FakeDate;
+`
+  );
+  spawnArgs.push('--import', preloadPath);
+  console.log(`Fake clock: file ${fakeDateFile}`);
+} else if (fakeDate !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(fakeDate)) {
   const preloadPath = join(OUT_DIR, 'fake-date-preload.mjs');
   writeFileSync(
     preloadPath,

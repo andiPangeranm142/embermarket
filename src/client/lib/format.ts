@@ -12,6 +12,23 @@ export const formatDate = (date: string): string => {
   });
 };
 
+/**
+ * Format a `YYYY-MM-DD` UTC date as e.g. "December 3" (long month, no
+ * weekday). Used where the full month name reads better than the short
+ * form — e.g. "The first market opens December 3".
+ */
+export const formatMonthDay = (date: string): string => {
+  const parsed = new Date(`${date}T00:00:00.000Z`);
+  if (Number.isNaN(parsed.getTime())) {
+    return date;
+  }
+  return parsed.toLocaleDateString('en-US', {
+    month: 'long',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+};
+
 /** Format milliseconds as "45s" or "1m 23s". */
 export const formatDuration = (ms: number): string => {
   const totalSeconds = Math.max(0, Math.floor(ms / 1000));

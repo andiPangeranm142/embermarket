@@ -13,6 +13,13 @@
 //   6. Live prices stay inside 70%-160% of open for steps 0-10 and net
 //      buys -20..+20, every day, every good.
 //   7. The daily market is deterministic (same date, same market).
+//   8. Playability (QA P0, 3 Dec 2026): Game #1 has at least one rising
+//      good, and every day in the contest window (games 1–14, 3–16 Dec)
+//      has a best solo hold score above 0 — no dead day. The best solo
+//      hold is the max over all affordable buy-only sequences (up to 4
+//      trades), computed with the real engine (livePrice +
+//      scoreForWealth). The rotation offset (ROTATION_OFFSET = 1) is what
+//      puts the all-falling market on Game #50 instead of Game #1.
 
 import { register } from 'node:module';
 
@@ -20,15 +27,20 @@ register('../src/shared/test-loader.ts', import.meta.url);
 
 const {
   DIFFICULTY_VOLATILITY,
+  GOOD_IDS,
   GOODS,
   ROTATION_DAYS,
+  ROTATION_OFFSET,
   addDays,
   dayInCycleForDate,
   difficultyForDayInCycle,
+  emptyHoldings,
   getDailyMarketSeed,
   livePrice,
   marketSignature,
   momentumOf,
+  scoreForWealth,
+  wealthOf,
 } = await import('../src/shared/game.ts');
 
 const errors = [];
@@ -156,6 +168,93 @@ for (const [difficulty, expected] of Object.entries(EXPECTED_SPLIT)) {
   }
 }
 
+// --- 8. Playability: no dead day in the contest window -------------------
+// Best solo hold score for a market: max over all affordable buy-only
+// sequences of length 0-4, valued at live prices with the real engine.
+const bestSoloHoldScore = (market) => {
+  const byId = new Map(market.goods.map((good) => [good.good, good]));
+  const sequences = [];
+  const build = (prefix) => {
+    if (prefix.length === 4) {
+      sequences.push(prefix);
+      return;
+    }
+    sequences.push(prefix);
+    for (const id of GOOD_IDS) {
+      build([...prefix, id]);
+    }
+  };
+  build([]);
+  let best = 100;
+  for (const sequence of sequences) {
+    let coins = 100;
+    const holdings = emptyHoldings();
+    let steps = 0;
+    const net = new Map(GOOD_IDS.map((id) => [id, 0]));
+    let affordable = true;
+    for (const good of sequence) {
+      const info = byId.get(good);
+      const price = livePrice({
+        open: info.open,
+        driftPerStep: info.driftPerStep,
+        steps,
+        netBuys: net.get(good) ?? 0,
+      });
+      if (price > coins) {
+        affordable = false;
+        break;
+      }
+      coins -= price;
+      holdings[good] += 1;
+      steps += 1;
+      net.set(good, (net.get(good) ?? 0) + 1);
+    }
+    if (!affordable) {
+      continue;
+    }
+    const prices = Object.fromEntries(
+      market.goods.map((good) => [
+        good.good,
+        livePrice({
+          open: good.open,
+          driftPerStep: good.driftPerStep,
+          steps,
+          netBuys: net.get(good.good) ?? 0,
+        }),
+      ])
+    );
+    best = Math.max(best, wealthOf(coins, holdings, prices));
+  }
+  return scoreForWealth(best);
+};
+
+const day1 = getDailyMarketSeed(dates[0]);
+const day1Rising = day1.goods.filter((good) => good.momentum === 'rising');
+if (day1Rising.length < 1) {
+  fail(`Game #1 (${dates[0]}): no rising good — dead demo day`);
+}
+const windowScores = [];
+for (let i = 0; i < 14; i++) {
+  const market = getDailyMarketSeed(dates[i]);
+  const score = bestSoloHoldScore(market);
+  windowScores.push(score);
+  if (score === 0) {
+    fail(`Game #${i + 1} (${dates[i]}): best solo hold score 0 — dead day in the contest window`);
+  }
+}
+// The all-falling market (cycle 0) must sit at the end of the cycle,
+// Game #50, not on the demo day: it has no rising good by construction.
+const deadDay = getDailyMarketSeed(dates[49]);
+if (deadDay.dayInCycle !== 0 || dayInCycleForDate(dates[49]) !== 0) {
+  fail(`Game #50 (${dates[49]}): expected the all-falling cycle-0 market, got dayInCycle ${deadDay.dayInCycle}`);
+}
+if (deadDay.goods.some((good) => good.momentum === 'rising')) {
+  fail(`Game #50 (${dates[49]}): the cycle-0 market should have no rising good`);
+}
+if (ROTATION_OFFSET !== 1) {
+  fail(`ROTATION_OFFSET is ${ROTATION_OFFSET}, expected 1 (see game.ts)`);
+}
+
 // --- Report -------------------------------------------------------------------
 console.log('=== Embermarket — market rotation verification ===');
 console.log(`Unique markets: ${signatures.size} / ${ROTATION_DAYS}`);
@@ -175,6 +274,13 @@ console.log(
   `  ... day 50: #50 ${rows[49].date} ${rows[49].difficulty}`
 );
 console.log(`Day 51 repeats day 1: ${marketSignature(day51) === marketSignature(getDailyMarketSeed('2026-12-03'))}`);
+console.log('');
+console.log('Playability (best solo hold score, games 1–14):');
+console.log(`  Day #1 rising goods: ${day1Rising.map((g) => `${g.name} +${(g.driftPerStep * 100).toFixed(2)}%`).join(', ')}`);
+for (let i = 0; i < 14; i++) {
+  console.log(`  #${String(i + 1).padStart(2, '0')} ${dates[i]} best solo ${windowScores[i]}`);
+}
+console.log(`  All-falling market sits on Game #50 (${dates[49]}), best solo ${bestSoloHoldScore(deadDay)}`);
 
 if (errors.length > 0) {
   console.log(`\nFAIL — ${errors.length} error(s):`);

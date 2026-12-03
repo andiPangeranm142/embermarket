@@ -1,7 +1,7 @@
 {
   "private": true,
   "name": "embermarket",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "license": "BSD-3-Clause",
   "type": "module",
   "scripts": {
@@ -15,6 +15,7 @@
     "test:types": "tsc --build",
     "test:unit": "node --experimental-strip-types --no-warnings=ExperimentalWarning --test \"src/**/*.test.ts\"",
     "test:stub": "node --experimental-strip-types --no-warnings=ExperimentalWarning tools/stub-test.mjs",
+    "test:qa-playtest": "node tools/qa-playtest.mjs",
     "verify:rotation": "node tools/verify-rotation.mjs",
     "test": "npm run test:unit && npm run verify:rotation"
   },

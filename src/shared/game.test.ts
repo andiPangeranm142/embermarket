@@ -15,6 +15,7 @@
 import { register } from 'node:module';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import type { GoodId, PlayerStats, TodayResponse } from './api';
 
 register('./test-loader.ts', import.meta.url);
@@ -22,11 +23,13 @@ register('./test-loader.ts', import.meta.url);
 const {
   DIFFICULTY_VOLATILITY,
   FLAIR_MILESTONES,
+  GAME_EPOCH,
   GOOD_IDS,
   GOODS,
   MAX_DAILY_SCORE,
   PERFECT_WEALTH,
   ROTATION_DAYS,
+  ROTATION_OFFSET,
   addDays,
   applyFinishedStats,
   buildHistory,
@@ -60,8 +63,13 @@ const cycleDates = (): string[] => {
 /**
  * Simulate a solo player buying a sequence of goods (1 unit each, no
  * sells, no crowd) and return the final wealth at live prices.
+ * Returns null when the sequence is not affordable — a buy that costs
+ * more than the purse is rejected by the server, so it is not a play a
+ * real player can make. (An earlier version ignored affordability and
+ * let coins go negative, e.g. 4× Jade at 60+ coins each; the headline
+ * worst case, 95, survives the fix — only the example sequence changes.)
  */
-const simulateSoloBuys = (date: string, sequence: GoodId[]): number => {
+const simulateSoloBuys = (date: string, sequence: GoodId[]): number | null => {
   const market = getDailyMarketSeed(date);
   const byId = new Map(market.goods.map((good) => [good.good, good]));
   let coins = 100;
@@ -79,6 +87,9 @@ const simulateSoloBuys = (date: string, sequence: GoodId[]): number => {
       steps,
       netBuys: net.get(good) ?? 0,
     });
+    if (price > coins) {
+      return null;
+    }
     coins -= price;
     holdings[good] += 1;
     steps += 1;
@@ -96,6 +107,31 @@ const simulateSoloBuys = (date: string, sequence: GoodId[]): number => {
     ])
   ) as Record<GoodId, number>;
   return wealthOf(coins, holdings, prices);
+};
+
+/** All buy-only sequences of length 0–4 (the solo hold strategies). */
+const allHoldSequences = (): GoodId[][] => {
+  const build = (prefix: GoodId[]): GoodId[][] => {
+    if (prefix.length === 4) {
+      return [prefix];
+    }
+    return [prefix, ...GOOD_IDS.flatMap((good) => build([...prefix, good]))];
+  };
+  return build([]);
+};
+
+/** Best solo hold wealth on a date: max over all buy-only sequences.
+ * Unaffordable sequences are skipped (`simulateSoloBuys` returns null
+ * for them — a buy the purse cannot cover is rejected by the server). */
+const bestSoloHoldWealth = (date: string): number => {
+  let best = 100; // ring immediately, no trades
+  for (const sequence of allHoldSequences()) {
+    const wealth = simulateSoloBuys(date, sequence);
+    if (wealth !== null) {
+      best = Math.max(best, wealth);
+    }
+  }
+  return best;
 };
 
 test('game numbers count up from the epoch', () => {
@@ -119,7 +155,9 @@ test('daily market is deterministic: same date gives the same market', () => {
   assert.deepEqual(first, second);
   assert.equal(first.gameNumber, 1);
   assert.equal(first.goods.length, 6);
-  assert.equal(first.dayInCycle, 0);
+  // ROTATION_OFFSET = 1: Game #1 plays cycle 1, not cycle 0 (QA P0 fix).
+  assert.equal(first.dayInCycle, ROTATION_OFFSET);
+  assert.equal(first.dayInCycle, 1);
 });
 
 test('rotation holds 50 unique market signatures', () => {
@@ -144,9 +182,72 @@ test('difficulty split across the cycle is 17 calm / 17 brisk / 16 wild', () => 
 test('day 51 repeats day 1 exactly', () => {
   const day1 = getDailyMarketSeed('2026-12-03');
   const day51 = getDailyMarketSeed(addDays('2026-12-03', ROTATION_DAYS));
-  assert.equal(day51.dayInCycle, 0);
+  assert.equal(day51.dayInCycle, ROTATION_OFFSET);
   assert.equal(marketSignature(day51), marketSignature(day1));
   assert.deepEqual(day51.goods, day1.goods);
+});
+
+test('rotation offset puts a playable market on Game #1 (QA P0)', () => {
+  assert.equal(ROTATION_OFFSET, 1);
+  assert.equal(dayInCycleForDate('2026-12-03'), 1);
+  const day1 = getDailyMarketSeed('2026-12-03');
+  assert.equal(day1.difficulty, 'brisk');
+  // At least one rising good: Tea +1.03%, Jade +1.28%.
+  const rising = day1.goods.filter((good) => good.momentum === 'rising');
+  assert.ok(rising.length >= 1, 'Game #1 has no rising good');
+  assert.deepEqual(
+    rising.map((good) => good.good).sort(),
+    ['jade', 'tea']
+  );
+  // Best solo hold: wealth 108, score 24 — exactly the median best-solo
+  // score across all 50 markets. (No offset reaches 30: the global best
+  // solo score over all 50 markets is 27 — see ROTATION_OFFSET.)
+  assert.equal(bestSoloHoldWealth('2026-12-03'), 108);
+  assert.equal(scoreForWealth(bestSoloHoldWealth('2026-12-03')), 24);
+});
+
+test('no dead day in the contest window: games 1–14 all score above 0 solo', () => {
+  for (let game = 1; game <= 14; game++) {
+    const date = addDays('2026-12-03', game - 1);
+    const wealth = bestSoloHoldWealth(date);
+    assert.ok(
+      wealth > 100,
+      `Game #${game} (${date}): best solo hold wealth ${wealth}, dead day`
+    );
+  }
+});
+
+test('the all-falling market now sits at the end of the cycle, Game #50', () => {
+  // Cycle 0 (all six goods falling, best solo 6) moved from Game #1 to
+  // Game #50 (2027-01-21) — after the contest and judging. It is the
+  // only market in the rotation with no rising good.
+  assert.equal(dayInCycleForDate('2027-01-21'), 0);
+  const dead = getDailyMarketSeed('2027-01-21');
+  assert.equal(dead.gameNumber, 50);
+  assert.equal(
+    dead.goods.filter((good) => good.momentum === 'rising').length,
+    0
+  );
+  assert.equal(bestSoloHoldWealth('2027-01-21'), 102);
+  assert.equal(scoreForWealth(102), 6);
+});
+
+test('YesterdayPanel derives the first-market date from the epoch (QA P1 guard)', () => {
+  // The panel must never hardcode a date again: it imports GAME_EPOCH
+  // and formats it, so moving the epoch can never leave a stale string.
+  assert.equal(GAME_EPOCH, '2026-12-03');
+  const source = readFileSync(
+    new URL('../client/components/YesterdayPanel.tsx', import.meta.url),
+    'utf8'
+  );
+  assert.ok(
+    source.includes('GAME_EPOCH'),
+    'YesterdayPanel does not reference GAME_EPOCH'
+  );
+  assert.ok(
+    !/December \d/.test(source),
+    'YesterdayPanel hardcodes a December date — derive it from GAME_EPOCH'
+  );
 });
 
 test('history: 7 closes, all at least 1 coin, open is the last close', () => {
@@ -326,6 +427,9 @@ test('holding one good solo never falls below 100 — losses only come from sell
     for (const good of GOOD_IDS) {
       for (let units = 1; units <= 4; units++) {
         const wealth = simulateSoloBuys(date, Array(units).fill(good));
+        if (wealth === null) {
+          continue; // unaffordable (e.g. 4× Jade) — not a real play
+        }
         assert.ok(
           wealth >= 100,
           `${date} hold ${units}× ${good}: wealth ${wealth} below 100`
@@ -338,8 +442,9 @@ test('holding one good solo never falls below 100 — losses only come from sell
 test('holding a spread solo loses at most 5 coins (brute-forced worst case: 95)', () => {
   // A diversified holder on a falling-drift day can dip: a good bought
   // early is dragged down by later trades' drift while its own net stays
-  // put. Exhaustive check over all 50 days × 6^4 sequences: worst is 95
-  // (day 21: Jade, Spice, Spice, Tea). The loss is bounded and small.
+  // put. Exhaustive check over all 50 days × 6^4 sequences (affordable
+  // only): worst is 95 (game #39, 2027-01-10: Jade, Spice, Spice, Rice).
+  // The loss is bounded and small.
   let worst = Infinity;
   const build = (prefix: GoodId[]): GoodId[][] => {
     if (prefix.length === 4) {
@@ -349,7 +454,11 @@ test('holding a spread solo loses at most 5 coins (brute-forced worst case: 95)'
   };
   for (const date of cycleDates()) {
     for (const sequence of build([])) {
-      worst = Math.min(worst, simulateSoloBuys(date, sequence));
+      const wealth = simulateSoloBuys(date, sequence);
+      if (wealth === null) {
+        continue;
+      }
+      worst = Math.min(worst, wealth);
     }
   }
   assert.equal(worst, 95);

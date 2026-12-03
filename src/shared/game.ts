@@ -27,6 +27,36 @@ import type {
  * day and the entry can submit on 3 Dec. */
 export const GAME_EPOCH = '2026-12-03';
 
+/**
+ * Rotation offset, in days. The market a game number maps to is shifted
+ * by this many positions inside the 50-day rotation:
+ * `dayInCycle = (gameNumber - 1 + ROTATION_OFFSET) % 50`.
+ *
+ * Why 1, not 0 (fixed 3 Dec 2026, QA finding P0): with offset 0, Game #1
+ * (2026-12-03, the demo post the judges open) mapped to cycle 0 — the
+ * only all-falling market in the rotation (every good drifting −1.68%
+ * to −1.99%/step, no rising good). Verified exhaustively with the real
+ * engine (livePrice + scoreForWealth, all buy/sell sequences up to 4
+ * trades): the best solo play on cycle 0 reaches wealth 102, score 6,
+ * via a rounding-thin path (Rice + 2× Silk); every legible single-good
+ * path ends at wealth 100, score 0 — trading hurt. With offset 1,
+ * Game #1 maps to cycle 1 (Brisk): Tea +1.03% and Jade +1.28% rising,
+ * best solo wealth 108, score 24 — exactly the median best-solo score
+ * across all 50 markets (24) — and a crowd-assisted perfect day is
+ * reachable on the demo day itself (buy 1 Jade @ 60, crowd buys 9 more:
+ * wealth 120, score 160). No offset reaches a solo 30: the global best
+ * solo score over all 50 markets is 27, so the "≥30" target in the QA
+ * brief is unachievable by rotation alone and is not claimed here.
+ *
+ * The all-falling market is not deleted — it moves to the END of the
+ * cycle: with offset 1, cycle 0 falls on Game #50 (2027-01-21), after
+ * the contest (deadline 9 Dec) and judging (9–16 Dec). Days 1–14
+ * (3–16 Dec, the contest window) all have a best solo score ≥ 12 and
+ * no dead day; this is enforced by `verify-rotation` (check 8) and by
+ * a unit test below.
+ */
+export const ROTATION_OFFSET = 1;
+
 /** The six goods, fixed forever: id, name, seal letters, base price. */
 export const GOODS: ReadonlyArray<{
   id: GoodId;
@@ -138,9 +168,14 @@ export const gameNumberForDate = (date: string): number => {
 export const isGameDay = (date: string): boolean =>
   gameNumberForDate(date) >= 1;
 
-/** Position inside the 50-day rotation: 0 on the epoch day. */
+/**
+ * Position inside the 50-day rotation: ROTATION_OFFSET on the epoch day
+ * (so Game #1 plays cycle 1, not cycle 0 — see ROTATION_OFFSET), then
+ * counting up, wrapping at 50. Day 51 repeats day 1 exactly.
+ */
 export const dayInCycleForDate = (date: string): number =>
-  (((gameNumberForDate(date) - 1) % ROTATION_DAYS) + ROTATION_DAYS) %
+  (((gameNumberForDate(date) - 1 + ROTATION_OFFSET) % ROTATION_DAYS) +
+    ROTATION_DAYS) %
   ROTATION_DAYS;
 
 const DIFFICULTIES: ReadonlyArray<Difficulty> = ['calm', 'brisk', 'wild'];

@@ -4,8 +4,9 @@
  */
 import { useEffect, useState } from 'react';
 import type { YesterdayResponse } from '../../shared/api';
+import { GAME_EPOCH } from '../../shared/game';
 import { fetchYesterday, toErrorMessage } from '../lib/api';
-import { formatDate } from '../lib/format';
+import { formatDate, formatMonthDay } from '../lib/format';
 import { EmptyState, ErrorState, LoadingState } from './States';
 
 export const YesterdayPanel = () => {
@@ -68,7 +69,10 @@ export const YesterdayPanel = () => {
       ) : data === undefined || data.gameNumber < 1 ? (
         <EmptyState
           title="No market for yesterday"
-          body="The first market opens December 4 — yesterday there was no game yet."
+          // Derived from GAME_EPOCH, never hardcoded: when the epoch
+          // moved, a hardcoded month-day string went stale on launch
+          // day (QA P1). A unit test guards this — see game.test.ts.
+          body={`The first market opens ${formatMonthDay(GAME_EPOCH)} — yesterday there was no game yet.`}
         />
       ) : (
         <div className="mt-3 flex animate-fade-in flex-col items-center gap-3 text-center">
