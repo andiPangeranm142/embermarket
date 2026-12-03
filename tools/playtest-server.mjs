@@ -49,7 +49,7 @@ await esbuild.build({
 
 console.log(`Starting API server on :${API_PORT}...`);
 // Optional fake clock for representative playtests (e.g. the epoch day):
-// EMBERMARKET_FAKE_DATE=2026-12-04 makes the server believe it is that day.
+// EMBERMARKET_FAKE_DATE=2026-12-03 makes the server believe it is that day.
 const fakeDate = process.env.EMBERMARKET_FAKE_DATE;
 const spawnArgs = ['node'];
 if (fakeDate !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(fakeDate)) {

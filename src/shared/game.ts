@@ -22,8 +22,10 @@ import type {
   TodayResponse,
 } from './api';
 
-/** Day 1 of the game. Game numbers count up from here. */
-export const GAME_EPOCH = '2026-12-04';
+/** Day 1 of the game. Game numbers count up from here. Moved one day
+ * earlier than first planned (4 Dec → 3 Dec) so Game #1 posts on install
+ * day and the entry can submit on 3 Dec. */
+export const GAME_EPOCH = '2026-12-03';
 
 /** The six goods, fixed forever: id, name, seal letters, base price. */
 export const GOODS: ReadonlyArray<{

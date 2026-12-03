@@ -48,7 +48,7 @@ const ANON_PORT = Number(process.env.EMBERMARKET_ANON_PORT ?? 8932);
 const CALLS_FILE = join(OUT_DIR, 'stub-calls.jsonl');
 const FAKE_DATE_FILE = join(OUT_DIR, 'fake-date.txt');
 
-const DAYS = ['2026-12-04', '2026-12-05', '2026-12-06'];
+const DAYS = ['2026-12-03', '2026-12-04', '2026-12-05'];
 const MILESTONE_FLAIR = '🏮 Stall Keeper';
 
 let failures = 0;
@@ -304,8 +304,8 @@ try {
     );
 
     // --- 0. Pre-epoch: no post may be created before the epoch ----------
-    console.log('\n[0] Pre-epoch guard: scheduler + trigger on 2026-12-03');
-    writeFileSync(FAKE_DATE_FILE, '2026-12-03\n');
+    console.log('\n[0] Pre-epoch guard: scheduler + trigger on 2026-12-02');
+    writeFileSync(FAKE_DATE_FILE, '2026-12-02\n');
     const preScheduler = await api('/internal/scheduler/daily-post', {
       method: 'POST',
       body: JSON.stringify({ name: 'daily-post' }),

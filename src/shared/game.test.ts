@@ -52,7 +52,7 @@ const {
 const cycleDates = (): string[] => {
   const dates: string[] = [];
   for (let i = 0; i < ROTATION_DAYS; i++) {
-    dates.push(addDays('2026-12-04', i));
+    dates.push(addDays('2026-12-03', i));
   }
   return dates;
 };
@@ -99,23 +99,23 @@ const simulateSoloBuys = (date: string, sequence: GoodId[]): number => {
 };
 
 test('game numbers count up from the epoch', () => {
-  assert.equal(gameNumberForDate('2026-12-04'), 1);
-  assert.equal(gameNumberForDate('2026-12-05'), 2);
-  assert.equal(gameNumberForDate('2027-01-02'), 30);
+  assert.equal(gameNumberForDate('2026-12-03'), 1);
+  assert.equal(gameNumberForDate('2026-12-04'), 2);
+  assert.equal(gameNumberForDate('2027-01-01'), 30);
 });
 
 test('days before the epoch have no game', () => {
   // Regression: entry #2's 29 Nov 2026 install created a "Game #0" post
   // because nothing checked that the day before the epoch has no game.
-  assert.equal(gameNumberForDate('2026-12-03'), 0);
-  assert.equal(isGameDay('2026-12-03'), false);
+  assert.equal(gameNumberForDate('2026-12-02'), 0);
+  assert.equal(isGameDay('2026-12-02'), false);
+  assert.equal(isGameDay('2026-12-03'), true);
   assert.equal(isGameDay('2026-12-04'), true);
-  assert.equal(isGameDay('2026-12-05'), true);
 });
 
 test('daily market is deterministic: same date gives the same market', () => {
-  const first = getDailyMarketSeed('2026-12-04');
-  const second = getDailyMarketSeed('2026-12-04');
+  const first = getDailyMarketSeed('2026-12-03');
+  const second = getDailyMarketSeed('2026-12-03');
   assert.deepEqual(first, second);
   assert.equal(first.gameNumber, 1);
   assert.equal(first.goods.length, 6);
@@ -142,8 +142,8 @@ test('difficulty split across the cycle is 17 calm / 17 brisk / 16 wild', () => 
 });
 
 test('day 51 repeats day 1 exactly', () => {
-  const day1 = getDailyMarketSeed('2026-12-04');
-  const day51 = getDailyMarketSeed(addDays('2026-12-04', ROTATION_DAYS));
+  const day1 = getDailyMarketSeed('2026-12-03');
+  const day51 = getDailyMarketSeed(addDays('2026-12-03', ROTATION_DAYS));
   assert.equal(day51.dayInCycle, 0);
   assert.equal(marketSignature(day51), marketSignature(day1));
   assert.deepEqual(day51.goods, day1.goods);
@@ -383,19 +383,19 @@ test('momentum: flat when the last 3 days barely moved', () => {
 
 test('next streak extends, holds, and restarts exactly like entry #2', () => {
   assert.equal(
-    nextStreak({ lastPlayed: '2026-12-03', current: 5, date: '2026-12-04' }),
+    nextStreak({ lastPlayed: '2026-12-02', current: 5, date: '2026-12-03' }),
     6
   );
   assert.equal(
-    nextStreak({ lastPlayed: '2026-12-04', current: 5, date: '2026-12-04' }),
+    nextStreak({ lastPlayed: '2026-12-03', current: 5, date: '2026-12-03' }),
     5
   );
   assert.equal(
-    nextStreak({ lastPlayed: '2026-12-01', current: 5, date: '2026-12-04' }),
+    nextStreak({ lastPlayed: '2026-11-30', current: 5, date: '2026-12-03' }),
     1
   );
   assert.equal(
-    nextStreak({ lastPlayed: undefined, current: 0, date: '2026-12-04' }),
+    nextStreak({ lastPlayed: undefined, current: 0, date: '2026-12-03' }),
     1
   );
 });
@@ -443,12 +443,12 @@ test('applyFinishedStats refreshes the snapshot streak and stats', () => {
   };
   const today = {
     type: 'today',
-    date: '2026-12-04',
+    date: '2026-12-03',
     gameNumber: 1,
     dayInCycle: 0,
     difficulty: 'calm',
     market: {
-      date: '2026-12-04',
+      date: '2026-12-03',
       gameNumber: 1,
       dayInCycle: 0,
       difficulty: 'calm',

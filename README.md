@@ -13,7 +13,7 @@ crowns the best merchant.
 
 - **App:** Embermarket — https://developers.reddit.com/apps/embermarket
 - **Home:** r/EmbermarketDaily — https://www.reddit.com/r/EmbermarketDaily/
-- **Epoch:** 2026-12-04 (Day #1). New post every day at 00:00 UTC.
+- **Epoch:** 2026-12-03 (Day #1). New post every day at 00:00 UTC.
 - **Stack:** Devvit Web, React 19 + Tailwind 4 + Vite, Hono REST, Redis,
   @devvit/analytics (Journeys). No external APIs, no LLM.
 
@@ -134,14 +134,14 @@ First 5 days of the rotation (from `npm run verify:rotation`):
 
 | Day | Date | Difficulty | Opens (SI / SP / TE / JA / LA / RI) |
 |---|---|---|---|
-| #1 | 2026-12-04 | calm | 37 / 21 / 24 / 40 / 28 / 9 |
-| #2 | 2026-12-05 | brisk | 40 / 17 / 21 / 60 / 31 / 8 |
-| #3 | 2026-12-06 | wild | 38 / 20 / 25 / 62 / 33 / 12 |
-| #4 | 2026-12-07 | calm | 39 / 25 / 15 / 62 / 32 / 10 |
-| #5 | 2026-12-08 | brisk | 33 / 23 / 27 / 50 / 24 / 12 |
+| #1 | 2026-12-03 | calm | 37 / 21 / 24 / 40 / 28 / 9 |
+| #2 | 2026-12-04 | brisk | 40 / 17 / 21 / 60 / 31 / 8 |
+| #3 | 2026-12-05 | wild | 38 / 20 / 25 / 62 / 33 / 12 |
+| #4 | 2026-12-06 | calm | 39 / 25 / 15 / 62 / 32 / 10 |
+| #5 | 2026-12-07 | brisk | 33 / 23 / 27 / 50 / 24 / 12 |
 
 Base prices: Silk 40, Spice 25, Tea 20, Jade 55, Lanterns 30, Rice 12.
-Day #50 is 2027-01-22 (brisk); day #51 repeats day #1 exactly.
+Day #50 is 2027-01-21 (brisk); day #51 repeats day #1 exactly.
 
 Simulated browser playtest (day #33, 2027-01-05, Wild): Jade open 72, drift
 +1.78%/step → after the demo buy + 9 crowd buys (10 steps, net +10) the live

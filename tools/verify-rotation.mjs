@@ -36,7 +36,7 @@ const fail = (msg) => errors.push(msg);
 
 const dates = [];
 for (let i = 0; i < ROTATION_DAYS; i++) {
-  dates.push(addDays('2026-12-04', i));
+  dates.push(addDays('2026-12-03', i));
 }
 
 // --- 1-2. Rotation size, uniqueness, cycle repeat ---------------------------
@@ -60,8 +60,8 @@ for (const date of dates) {
 if (signatures.size !== ROTATION_DAYS) {
   fail(`Rotation has ${signatures.size} unique markets, expected ${ROTATION_DAYS}`);
 }
-const day51 = getDailyMarketSeed(addDays('2026-12-04', ROTATION_DAYS));
-if (marketSignature(day51) !== marketSignature(getDailyMarketSeed('2026-12-04'))) {
+const day51 = getDailyMarketSeed(addDays('2026-12-03', ROTATION_DAYS));
+if (marketSignature(day51) !== marketSignature(getDailyMarketSeed('2026-12-03'))) {
   fail('Day 51 does not repeat the day 1 market');
 }
 
@@ -174,7 +174,7 @@ for (const row of rows.slice(0, 5)) {
 console.log(
   `  ... day 50: #50 ${rows[49].date} ${rows[49].difficulty}`
 );
-console.log(`Day 51 repeats day 1: ${marketSignature(day51) === marketSignature(getDailyMarketSeed('2026-12-04'))}`);
+console.log(`Day 51 repeats day 1: ${marketSignature(day51) === marketSignature(getDailyMarketSeed('2026-12-03'))}`);
 
 if (errors.length > 0) {
   console.log(`\nFAIL — ${errors.length} error(s):`);
