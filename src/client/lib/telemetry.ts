@@ -58,7 +58,7 @@ export const reportProgress = (
 
 /**
  * The bell was rung — ends the journey, once. A ring retry must not end
- * the journey twice. Win is true when the day is perfect (wealth ≥ 120).
+ * the journey twice. Win is true when the day is perfect (wealth ≥ 112).
  */
 export const reportGameEnd = (win: boolean, score: number): void => {
   if (gameEnded) {

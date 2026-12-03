@@ -22,6 +22,13 @@
  *    29 Nov 2026 install created a "Game #0" post).
  * 8. Share + subscribe — share lands as a child of the pinned comment;
  *    subscribe succeeds.
+ * 9. Reinstall guard — the install trigger must NOT create a second post
+ *    for a day whose post already exists on Reddit even when the Redis
+ *    marker is gone (reinstall wipes Redis: the 3 Dec 2026 Game #1
+ *    double post). The trigger heals the marker; the scheduler then
+ *    skips too. A fresh day with nothing on Reddit still posts once.
+ * 10. Remove-duplicate menu action — deletes every "Embermarket #1 —"
+ *    post except the played one (1ybo0m8); a second call is a no-op.
  *
  * The fake clock is a Date override (see the generated preload) driven by
  * a date file the test rewrites between days — no game code is touched.
@@ -47,6 +54,7 @@ const API_PORT = Number(process.env.EMBERMARKET_API_PORT ?? 8931);
 const ANON_PORT = Number(process.env.EMBERMARKET_ANON_PORT ?? 8932);
 const CALLS_FILE = join(OUT_DIR, 'stub-calls.jsonl');
 const FAKE_DATE_FILE = join(OUT_DIR, 'fake-date.txt');
+const POSTS_FILE = join(OUT_DIR, 'seeded-posts.json');
 
 const DAYS = ['2026-12-03', '2026-12-04', '2026-12-05'];
 const MILESTONE_FLAIR = '🏮 Stall Keeper';
@@ -126,6 +134,16 @@ export const reddit = {
     log({ call: 'subscribeToCurrentSubreddit', ...args });
     return real.reddit.subscribeToCurrentSubreddit(args);
   },
+  getPostById: async (id) => {
+    const post = await real.reddit.getPostById(id);
+    return {
+      ...post,
+      delete: async () => {
+        log({ call: 'deletePost', id });
+        return post.delete();
+      },
+    };
+  },
 };
 `
 );
@@ -190,6 +208,7 @@ await esbuild.build({
 
 writeFileSync(FAKE_DATE_FILE, `${DAYS[0]}\n`);
 writeFileSync(CALLS_FILE, '');
+writeFileSync(POSTS_FILE, '[]\n');
 
 const startServer = (port, extraEnv) => {
   console.log(`Starting API server on :${port}...`);
@@ -199,6 +218,7 @@ const startServer = (port, extraEnv) => {
       EMBERMARKET_API_PORT: String(port),
       EMBERMARKET_FAKE_DATE_FILE: FAKE_DATE_FILE,
       EMBERMARKET_STUB_CALLS_FILE: CALLS_FILE,
+      EMBERMARKET_STUB_POSTS_FILE: POSTS_FILE,
       ...extraEnv,
     },
     stdio: 'inherit',
@@ -633,6 +653,120 @@ try {
       'subscribe 200 + ok',
       subscribe.status === 200 && subscribe.body?.ok === true,
       `got ${subscribe.status}: ${JSON.stringify(subscribe.body)}`
+    );
+
+    // --- 9. Reinstall after a Redis wipe must not double-post ------------
+    console.log('\n[9] Reinstall guard: post on Reddit, marker wiped');
+    // Game #4 (2026-12-06): no posted marker exists yet in this run,
+    // but the post already sits on Reddit (seeded) — exactly the
+    // 3 Dec 2026 situation (uninstall wiped the marker, reinstall
+    // posted Game #1 a second time). The trigger must skip and heal
+    // the marker, so the scheduler skips too.
+    writeFileSync(FAKE_DATE_FILE, '2026-12-06\n');
+    writeFileSync(
+      POSTS_FILE,
+      JSON.stringify([
+        {
+          id: 'seeded-post-4',
+          title: '🏮 Embermarket #4 — The Daily Night Market',
+        },
+      ]) + '\n'
+    );
+    const postsBeforeReinstall = callsOf('submitCustomPost').length;
+    const reinstallTrigger = await api('/internal/triggers/on-app-install', {
+      method: 'POST',
+      body: JSON.stringify({ type: 'onAppInstall' }),
+    });
+    check(
+      'reinstall trigger 200',
+      reinstallTrigger.status === 200,
+      `got ${reinstallTrigger.status}`
+    );
+    check(
+      'reinstall trigger created no second post',
+      callsOf('submitCustomPost').length === postsBeforeReinstall,
+      `got ${callsOf('submitCustomPost').length} posts`
+    );
+    const reinstallScheduler = await api('/internal/scheduler/daily-post', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'daily-post' }),
+    });
+    check(
+      'scheduler after a healed marker also creates nothing',
+      reinstallScheduler.status === 200 &&
+        callsOf('submitCustomPost').length === postsBeforeReinstall,
+      `got ${callsOf('submitCustomPost').length} posts`
+    );
+    // Control: Game #5 (2026-12-07), nothing on Reddit — the trigger
+    // must still create exactly one post.
+    writeFileSync(FAKE_DATE_FILE, '2026-12-07\n');
+    writeFileSync(POSTS_FILE, '[]\n');
+    const freshTrigger = await api('/internal/triggers/on-app-install', {
+      method: 'POST',
+      body: JSON.stringify({ type: 'onAppInstall' }),
+    });
+    check(
+      'fresh-day trigger 200',
+      freshTrigger.status === 200,
+      `got ${freshTrigger.status}`
+    );
+    check(
+      'fresh-day trigger created exactly one post',
+      callsOf('submitCustomPost').length === postsBeforeReinstall + 1,
+      `got ${callsOf('submitCustomPost').length} posts`
+    );
+
+    // --- 10. Remove-duplicate menu action keeps the played post ----------
+    console.log('\n[10] Remove duplicate Game #1 post (keeps 1ybo0m8)');
+    writeFileSync(
+      POSTS_FILE,
+      JSON.stringify([
+        {
+          id: '1ybo0m8',
+          title: '🏮 Embermarket #1 — The Daily Night Market',
+        },
+        {
+          id: 'dup-1402',
+          title: '🏮 Embermarket #1 — The Daily Night Market',
+        },
+      ]) + '\n'
+    );
+    const remove = await api('/internal/menu/remove-duplicate-game1', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+    check(
+      'remove-duplicate 200',
+      remove.status === 200,
+      `got ${remove.status}: ${JSON.stringify(remove.body)}`
+    );
+    check(
+      'remove-duplicate toasts the removal',
+      typeof remove.body?.showToast === 'string' &&
+        remove.body.showToast.includes('Removed 1'),
+      JSON.stringify(remove.body)
+    );
+    const deletes = callsOf('deletePost');
+    check(
+      'deletePost called exactly once, for the duplicate only',
+      deletes.length === 1 && deletes[0]?.id === 'dup-1402',
+      JSON.stringify(deletes)
+    );
+    const removeAgain = await api('/internal/menu/remove-duplicate-game1', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+    check(
+      'second remove-duplicate is a no-op toast',
+      removeAgain.status === 200 &&
+        typeof removeAgain.body?.showToast === 'string' &&
+        removeAgain.body.showToast.includes('No duplicate'),
+      JSON.stringify(removeAgain.body)
+    );
+    check(
+      'no further deletePost calls',
+      callsOf('deletePost').length === 1,
+      `got ${callsOf('deletePost').length} deletes`
     );
 
     console.log(

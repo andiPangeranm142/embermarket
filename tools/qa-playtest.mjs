@@ -9,9 +9,10 @@
  * cycle-1 opens (Silk 40, Spice 17, Tea 21, Jade 60, Lanterns 31,
  * Rice 8): buy Jade @ 60 → purse 40, second Jade unaffordable, buy
  * Tea @ 21 → 19, buy Rice @ 8 → 11, sell Jade @ ~64 → 75, ring at
- * wealth 105, score 15. Playwright is resolved from the `playwright`
- * package first, then the QA reviewer's recorded path, then
- * $PLAYWRIGHT_MODULE. Shots + results go to ../playtest/shots-qa/
+ * wealth 105, score 125 (v0.0.4 scoring: 25 points per coin of
+ * profit). Playwright is resolved from the `playwright` package first,
+ * then the QA reviewer's recorded path, then $PLAYWRIGHT_MODULE.
+ * Shots + results go to ../playtest/shots-qa/
  * (override with $EMBERMARKET_QA_SHOTS).
  *
  * Usage:
@@ -227,8 +228,8 @@ try {
     check('A24 result lists all 4 trades', (t.match(/Jade|Tea|Rice/g) || []).length >= 4, `mentions=${(t.match(/Jade|Tea|Rice/g) || []).length}`);
     check('A25 result shows wealth + score', /wealth/i.test(t) && /score/i.test(t));
     // Cycle-1 flow settles at wealth 105 (75 coins + Tea 22 + Rice 8),
-    // score (105 − 100) × 3 = 15 — proof the new Day #1 is playable.
-    check('A25b result is wealth 105, score 15', /105/.test(t) && /15\s*\/\s*400/.test(t), t.split('\n').filter((l) => /wealth|score/i.test(l)).slice(0, 4).join(' | '));
+    // score (105 − 100) × 25 = 125 — proof the new Day #1 is playable.
+    check('A25b result is wealth 105, score 125', /105/.test(t) && /125\s*\/\s*400/.test(t), t.split('\n').filter((l) => /wealth|score/i.test(l)).slice(0, 4).join(' | '));
     check('A26 result shows streak', /streak/i.test(t));
     check('A27 countdown to next market present', /Next market in/i.test(t));
     const ov3 = await overflow(page);

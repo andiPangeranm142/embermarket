@@ -37,21 +37,21 @@ export const GAME_EPOCH = '2026-12-03';
  * only all-falling market in the rotation (every good drifting −1.68%
  * to −1.99%/step, no rising good). Verified exhaustively with the real
  * engine (livePrice + scoreForWealth, all buy/sell sequences up to 4
- * trades): the best solo play on cycle 0 reaches wealth 102, score 6,
+ * trades): the best solo play on cycle 0 reaches wealth 102, score 50,
  * via a rounding-thin path (Rice + 2× Silk); every legible single-good
  * path ends at wealth 100, score 0 — trading hurt. With offset 1,
  * Game #1 maps to cycle 1 (Brisk): Tea +1.03% and Jade +1.28% rising,
- * best solo wealth 108, score 24 — exactly the median best-solo score
- * across all 50 markets (24) — and a crowd-assisted perfect day is
+ * best solo wealth 108, score 200 — exactly the median best-solo score
+ * across all 50 markets (200) — and a crowd-assisted perfect day is
  * reachable on the demo day itself (buy 1 Jade @ 60, crowd buys 9 more:
- * wealth 120, score 160). No offset reaches a solo 30: the global best
- * solo score over all 50 markets is 27, so the "≥30" target in the QA
- * brief is unachievable by rotation alone and is not claimed here.
+ * wealth 120, score 400). No offset reaches a solo 250: the global best
+ * solo score over all 50 markets is 225, so the "≥250" target is
+ * unachievable by rotation alone and is not claimed here.
  *
  * The all-falling market is not deleted — it moves to the END of the
  * cycle: with offset 1, cycle 0 falls on Game #50 (2027-01-21), after
  * the contest (deadline 9 Dec) and judging (9–16 Dec). Days 1–14
- * (3–16 Dec, the contest window) all have a best solo score ≥ 12 and
+ * (3–16 Dec, the contest window) all have a best solo score ≥ 100 and
  * no dead day; this is enforced by `verify-rotation` (check 8) and by
  * a unit test below.
  */
@@ -95,7 +95,9 @@ export const PRICE_FLOOR_FACTOR = 0.7;
 export const PRICE_CAP_FACTOR = 1.6;
 
 /** Wealth at or above this earns the +100 perfect bonus. */
-export const PERFECT_WEALTH = 120;
+export const PERFECT_WEALTH = 112;
+/** Each coin of profit over 100 is worth this many score points. */
+export const PROFIT_POINTS_PER_COIN = 25;
 /** 300 for profit + 100 perfect bonus. */
 export const MAX_DAILY_SCORE = 400;
 
@@ -350,16 +352,32 @@ export const wealthOf = (
   );
 
 /**
- * Score for a final wealth: each coin of profit over 100 is worth 3
- * points (capped at 300), plus 100 when wealth reaches 120 (+20%).
- * Max 400, reached only at wealth 200.
+ * Score for a final wealth: each coin of profit over 100 is worth 25
+ * points (capped at 300), plus 100 when wealth reaches 112 (+12%).
+ * Max 400, reached at wealth 112.
+ *
+ * Rebalanced 3 Dec 2026 (v0.0.4 fix): the first formula paid 3 points
+ * per coin of profit, so a good solo day scored 24/400 and a profitable
+ * day (+1 coin) scored 3/400 — the game felt unwinnable. The engine
+ * bounds, measured exhaustively over all buy/sell sequences (see the
+ * unit tests): best solo wealth is 102–109 across the 50 days (median
+ * 108), so no solo day can reach 112 — perfect genuinely needs the
+ * crowd — while the crowd (buy 1 unit, 9 crowd buys push it) reaches
+ * 112 on 41 of 50 days, including Game #1 (wealth 120). At 25 points
+ * per coin a good solo day scores 200–225, a mediocre day 100–175,
+ * the worst day 50 — every day scores above 0, and the profit cap
+ * (300) lands exactly on the perfect threshold, so the score rises
+ * monotonically with wealth until the perfect bonus takes it to 400.
  */
 export const scoreForWealth = (wealth: number): number => {
-  const profit = Math.min(Math.max(Math.round((wealth - PURSE) * 3), 0), 300);
+  const profit = Math.min(
+    Math.max(Math.round((wealth - PURSE) * PROFIT_POINTS_PER_COIN), 0),
+    300
+  );
   return profit + (wealth >= PERFECT_WEALTH ? 100 : 0);
 };
 
-/** True when the day counts as perfect: wealth at least 120 coins. */
+/** True when the day counts as perfect: wealth at least 112 coins. */
 export const isPerfectWealth = (wealth: number): boolean =>
   wealth >= PERFECT_WEALTH;
 

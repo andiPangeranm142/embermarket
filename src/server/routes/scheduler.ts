@@ -7,16 +7,22 @@
  * The marker is claimed BEFORE createPost: marking after the post meant a
  * failure between the two left the day unmarked, and the next run posted
  * a second time. A failed create releases the claim (unmarkPosted), so a
- * later run can still post that day.
+ * later run can still post that day. The marker is backed by a live
+ * listing check (`dailyPostAlreadyExists`): a reinstall wipes Redis, so
+ * the listing is what stops a second post for the same day after one.
  *
  * The handler always answers 200 with an empty TaskResponse — a failed post
  * creation is logged, not retried by the scheduler.
  */
 import { Hono } from 'hono';
-import type { TaskRequest, TaskResponse } from '@devvit/web/server';
+import {
+  context,
+  type TaskRequest,
+  type TaskResponse,
+} from '@devvit/web/server';
 import { isGameDay, utcDateString } from '../../shared/game';
-import { createPost } from '../core/post';
-import { isPosted, markPosted, unmarkPosted } from '../core/store';
+import { createPost, dailyPostAlreadyExists } from '../core/post';
+import { markPosted, unmarkPosted } from '../core/store';
 
 export const scheduler = new Hono();
 
@@ -52,7 +58,7 @@ scheduler.post('/daily-post', async (c) => {
     return c.json<TaskResponse>({});
   }
   try {
-    if (await isPosted(date)) {
+    if (await dailyPostAlreadyExists(context.subredditName, date)) {
       console.log(`Scheduler: daily post for ${date} already exists; skipping`);
       return c.json<TaskResponse>({});
     }

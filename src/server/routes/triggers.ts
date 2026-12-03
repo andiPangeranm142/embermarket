@@ -2,19 +2,23 @@
  * App-install trigger: creates the first daily post when the app is
  * installed.
  *
- * Guarded by the same posted:{date} marker as the daily scheduler, so a
- * reinstall (or an install on a day the scheduler already posted) cannot
- * duplicate the post: if today's post already exists the trigger reports
- * success without creating. The marker is claimed BEFORE createPost (and
- * released if the create fails), so a failure between the two can never
- * leave the day unmarked for a second post.
+ * Guarded by the posted:{date} marker AND by a live listing check
+ * (`dailyPostAlreadyExists`): the marker alone cannot stop a duplicate
+ * when the app was uninstalled and reinstalled, because uninstalling
+ * wipes the app's Redis data — including the marker. That is how Game
+ * #1 was posted twice on 3 Dec 2026 (14:02 + 14:33 WIB, one per
+ * install). The listing check finds the post already sitting in the
+ * subreddit and skips, so a reinstall can never post a third Game #1.
+ * The marker is claimed BEFORE createPost (and released if the create
+ * fails), so a failure between the two can never leave the day
+ * unmarked for a second post.
  */
 import { Hono } from 'hono';
 import type { OnAppInstallRequest, TriggerResponse } from '@devvit/web/shared';
 import { context } from '@devvit/web/server';
 import { isGameDay, utcDateString } from '../../shared/game';
-import { createPost } from '../core/post';
-import { isPosted, markPosted, unmarkPosted } from '../core/store';
+import { createPost, dailyPostAlreadyExists } from '../core/post';
+import { markPosted, unmarkPosted } from '../core/store';
 
 export const triggers = new Hono();
 
@@ -34,7 +38,7 @@ triggers.post('/on-app-install', async (c) => {
         200
       );
     }
-    if (await isPosted(date)) {
+    if (await dailyPostAlreadyExists(context.subredditName, date)) {
       const input = await c.req.json<OnAppInstallRequest>();
       return c.json<TriggerResponse>(
         {

@@ -16,7 +16,7 @@ import { register } from 'node:module';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import type { GoodId, PlayerStats, TodayResponse } from './api';
+import type { GoodId, Holdings, PlayerStats, TodayResponse } from './api';
 
 register('./test-loader.ts', import.meta.url);
 
@@ -28,6 +28,7 @@ const {
   GOODS,
   MAX_DAILY_SCORE,
   PERFECT_WEALTH,
+  PROFIT_POINTS_PER_COIN,
   ROTATION_DAYS,
   ROTATION_OFFSET,
   addDays,
@@ -134,6 +135,69 @@ const bestSoloHoldWealth = (date: string): number => {
   return best;
 };
 
+/**
+ * True best solo wealth on a date: exhaustive DFS over ALL buy/sell
+ * sequences (up to 4 trades), not just buy-only holds. Selling can
+ * beat holding on 16 of the 50 days (by 1–3 coins: sell into a rise,
+ * re-buy cheaper) — measured 3 Dec 2026, so the hold analysis alone
+ * understates the best solo play. The DFS state is (coins, holdings,
+ * steps, net buys per good); the final wealth is valued at the live
+ * prices of the end state, and ringing early (any prefix) is included.
+ */
+const bestSoloWealth = (date: string): number => {
+  const market = getDailyMarketSeed(date);
+  const priceOf = (good: GoodId, steps: number, net: number): number => {
+    const info = market.goods.find((entry) => entry.good === good);
+    if (info === undefined) {
+      throw new Error(`Unknown good ${good}`);
+    }
+    return livePrice({
+      open: info.open,
+      driftPerStep: info.driftPerStep,
+      steps,
+      netBuys: net,
+    });
+  };
+  let best = 100; // ring immediately, no trades
+  const search = (
+    coins: number,
+    holdings: Holdings,
+    steps: number,
+    net: Partial<Record<GoodId, number>>,
+    depth: number
+  ): void => {
+    const prices = Object.fromEntries(
+      market.goods.map((good) => [
+        good.good,
+        priceOf(good.good, steps, net[good.good] ?? 0),
+      ])
+    ) as Record<GoodId, number>;
+    best = Math.max(best, wealthOf(coins, holdings, prices));
+    if (depth === 4) {
+      return;
+    }
+    for (const good of GOOD_IDS) {
+      const price = prices[good] ?? 0;
+      if (coins >= price) {
+        const nextHoldings = { ...holdings };
+        nextHoldings[good] += 1;
+        const nextNet = { ...net };
+        nextNet[good] = (nextNet[good] ?? 0) + 1;
+        search(coins - price, nextHoldings, steps + 1, nextNet, depth + 1);
+      }
+      if ((holdings[good] ?? 0) >= 1) {
+        const nextHoldings = { ...holdings };
+        nextHoldings[good] -= 1;
+        const nextNet = { ...net };
+        nextNet[good] = (nextNet[good] ?? 0) - 1;
+        search(coins + price, nextHoldings, steps + 1, nextNet, depth + 1);
+      }
+    }
+  };
+  search(100, emptyHoldings(), 0, {}, 0);
+  return best;
+};
+
 test('game numbers count up from the epoch', () => {
   assert.equal(gameNumberForDate('2026-12-03'), 1);
   assert.equal(gameNumberForDate('2026-12-04'), 2);
@@ -199,11 +263,11 @@ test('rotation offset puts a playable market on Game #1 (QA P0)', () => {
     rising.map((good) => good.good).sort(),
     ['jade', 'tea']
   );
-  // Best solo hold: wealth 108, score 24 — exactly the median best-solo
-  // score across all 50 markets. (No offset reaches 30: the global best
-  // solo score over all 50 markets is 27 — see ROTATION_OFFSET.)
+  // Best solo hold: wealth 108, score 200 — exactly the median best-solo
+  // score across all 50 markets. (No offset reaches 250: the global best
+  // solo score over all 50 markets is 225 — see ROTATION_OFFSET.)
   assert.equal(bestSoloHoldWealth('2026-12-03'), 108);
-  assert.equal(scoreForWealth(bestSoloHoldWealth('2026-12-03')), 24);
+  assert.equal(scoreForWealth(bestSoloHoldWealth('2026-12-03')), 200);
 });
 
 test('no dead day in the contest window: games 1–14 all score above 0 solo', () => {
@@ -217,8 +281,37 @@ test('no dead day in the contest window: games 1–14 all score above 0 solo', (
   }
 });
 
+test('scoring rebalance (v0.0.4): every day scores above 0 solo, none reaches perfect alone', () => {
+  // Full buy/sell search over all 50 days, measured 3 Dec 2026:
+  // best solo wealth 102–109 (median 108), so a good solo day scores
+  // 200–225, the worst day 50 — never 0, never perfect. Perfect needs
+  // the crowd by construction: the solo ceiling (109) sits 3 coins
+  // below PERFECT_WEALTH (112).
+  const soloScores = cycleDates().map((date) =>
+    scoreForWealth(bestSoloWealth(date))
+  );
+  const sorted = [...soloScores].sort((a, b) => a - b);
+  assert.equal(Math.min(...soloScores), 50);
+  assert.equal(Math.max(...soloScores), 225);
+  assert.equal(sorted[Math.floor(sorted.length / 2)], 200);
+  assert.ok(
+    soloScores.every((score) => score > 0),
+    'some day scores 0 solo'
+  );
+  assert.equal(
+    Math.max(...cycleDates().map((date) => bestSoloWealth(date))),
+    109
+  );
+  assert.ok(
+    109 < PERFECT_WEALTH,
+    'a solo day can reach perfect — the crowd must matter'
+  );
+  assert.equal(PROFIT_POINTS_PER_COIN, 25);
+  assert.equal(PERFECT_WEALTH, 112);
+});
+
 test('the all-falling market now sits at the end of the cycle, Game #50', () => {
-  // Cycle 0 (all six goods falling, best solo 6) moved from Game #1 to
+  // Cycle 0 (all six goods falling, best solo 50) moved from Game #1 to
   // Game #50 (2027-01-21) — after the contest and judging. It is the
   // only market in the rotation with no rising good.
   assert.equal(dayInCycleForDate('2027-01-21'), 0);
@@ -229,7 +322,7 @@ test('the all-falling market now sits at the end of the cycle, Game #50', () => 
     0
   );
   assert.equal(bestSoloHoldWealth('2027-01-21'), 102);
-  assert.equal(scoreForWealth(102), 6);
+  assert.equal(scoreForWealth(102), 50);
 });
 
 test('YesterdayPanel derives the first-market date from the epoch (QA P1 guard)', () => {
@@ -384,29 +477,34 @@ test('live price clamps hard at the floor and the cap', () => {
   );
 });
 
-test('score table: 0 at 100, +3 per coin, +100 at 120, max 400 at 200', () => {
+test('score table: 0 at 100, +25 per coin, +100 at 112, max 400 at 112', () => {
   assert.equal(scoreForWealth(99), 0);
   assert.equal(scoreForWealth(100), 0);
-  assert.equal(scoreForWealth(101), 3);
-  assert.equal(scoreForWealth(110), 30);
-  assert.equal(scoreForWealth(119), 57);
-  assert.equal(scoreForWealth(120), 160);
-  assert.equal(scoreForWealth(128), 184);
-  assert.equal(scoreForWealth(199), 397);
+  assert.equal(scoreForWealth(101), 25);
+  assert.equal(scoreForWealth(104), 100);
+  assert.equal(scoreForWealth(108), 200);
+  assert.equal(scoreForWealth(109), 225);
+  assert.equal(scoreForWealth(111), 275);
+  assert.equal(scoreForWealth(112), 400);
+  assert.equal(scoreForWealth(120), 400);
   assert.equal(scoreForWealth(200), 400);
   assert.equal(scoreForWealth(250), 400);
   assert.equal(MAX_DAILY_SCORE, 400);
-  assert.equal(isPerfectWealth(119), false);
-  assert.equal(isPerfectWealth(120), true);
-  assert.equal(PERFECT_WEALTH, 120);
+  assert.equal(isPerfectWealth(111), false);
+  assert.equal(isPerfectWealth(112), true);
+  assert.equal(PERFECT_WEALTH, 112);
 });
 
 test('a perfect day is reachable: buy one good, let the crowd push it', () => {
   // Player buys 1 unit of one good at the open; the crowd then buys 9
-  // more of the same good (10 steps, net +10). Some day must clear 120.
+  // more of the same good (10 steps, net +10). Game #1 reaches 120
+  // (buy 1 Jade @ 60, crowd pushes it to 80), and 41 of the 50 days
+  // reach the 112 perfect threshold under this one-unit model.
   let best = 0;
+  let reachingDays = 0;
   for (const date of cycleDates()) {
     const market = getDailyMarketSeed(date);
+    let dayBest = 0;
     for (const good of market.goods) {
       const buyPrice = good.open;
       const finalPrice = livePrice({
@@ -416,10 +514,15 @@ test('a perfect day is reachable: buy one good, let the crowd push it', () => {
         netBuys: 10,
       });
       const wealth = 100 - buyPrice + finalPrice;
-      best = Math.max(best, wealth);
+      dayBest = Math.max(dayBest, wealth);
     }
+    if (dayBest >= PERFECT_WEALTH) {
+      reachingDays += 1;
+    }
+    best = Math.max(best, dayBest);
   }
   assert.ok(best >= PERFECT_WEALTH, `best crowd-assisted day reaches ${best}, need ${PERFECT_WEALTH}`);
+  assert.equal(reachingDays, 41);
 });
 
 test('holding one good solo never falls below 100 — losses only come from selling', () => {

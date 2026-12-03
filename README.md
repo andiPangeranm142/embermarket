@@ -7,7 +7,7 @@ midnight UTC: six stalls (Silk, Spice, Tea, Jade, Lanterns, Rice) with prices se
 by a 50-day seeded rotation. You start with 100 coins and 4 trades. Every trade
 anyone makes moves the price for everyone — buy and the price climbs, sell and it
 falls. When you are done, ring the bell to settle: your wealth is your coins plus
-your holdings at live prices. Reach 120 coins for a perfect day (score 181+ of
+your holdings at live prices. Reach 112 coins for a perfect day (score 400 of
 400). Come back tomorrow — streaks earn lantern flair, and the daily leaderboard
 crowns the best merchant.
 
@@ -23,12 +23,32 @@ crowns the best merchant.
    arrow (Rising / Falling / Flat), and the live price.
 2. Buy low, sell high. Each trade moves that good's price ±2% (net buys) plus a
    drift step set by the 3-day momentum. You have 4 trades a day.
-3. Ring the bell any time to settle. Score = `clamp(round((wealth − 100) × 3), 0, 300) + (wealth ≥ 120 ? 100 : 0)`, max 400.
+3. Ring the bell any time to settle. Score = `clamp(round((wealth − 100) × 25), 0, 300) + (wealth ≥ 112 ? 100 : 0)`, max 400 — a good solo day scores 200–225, perfect needs the crowd (see Scoring).
 4. Share your result as a reply to the pinned discussion comment, subscribe for
    daily reminders, and defend your streak tomorrow.
 
 Streak flair (best-effort): 3 days → 🏮 Stall Keeper · 7 days → 🏮 Master Merchant ·
 30 days → 🏮 Ember Tycoon.
+
+## Scoring (rebalanced in v0.0.4, 3 Dec 2026)
+
+Each coin of profit over 100 is worth 25 points (capped at 300), plus 100
+when wealth reaches 112. Max 400, reached at wealth 112. The bounds were
+measured exhaustively with the real engine (all buy/sell sequences, all 50
+days): the best solo play reaches wealth 102–109 (median 108), so a good
+solo day scores 200–225, a mediocre day 100–175, the worst day 50 — and
+no solo day can reach 112, so a perfect day genuinely needs the crowd.
+With the crowd (buy 1 unit, 9 crowd buys push it) 41 of 50 days reach
+112, including Game #1 (buy 1 Jade @ 60, crowd pushes Jade to 80, ring at
+wealth 120 → 400/400 PERFECT DAY). The first formula (3 points per coin,
+perfect at 120) scored a good solo day 24/400 and a profitable day 3/400
+— the game felt unwinnable. Andi's Game #1 record (wealth 101, 3/400)
+stays as played; the rebalance applies from Game #2.
+
+**Demo video note:** the video was recorded on v0.0.3 scoring and shows
+the crowd play above as 160/400; the live game now scores the same play
+400/400. The video itself is final and untouched — only the numbers
+changed.
 
 ## Screenshots (pending live playtest 3 Dec)
 
@@ -46,7 +66,7 @@ repeatable QA playtest for the new Game #1 lives in `../playtest/shots-qa/`
 | `01-splash-390.png` | Feed (splash) view: game # / date / difficulty / mood |
 | `02-board-390.png` | The market board: 6 stalls, sparklines, trend arrows, purse + trades left |
 | `03-after-trade-390.png` | After selling Jade at the crowd-pushed price |
-| `04-result-390.png` | Result: 181/400, 127 coins, PERFECT DAY, today's ledger, share buttons |
+| `04-result-390.png` | Result: 181/400, 127 coins, PERFECT DAY, today's ledger, share buttons — recorded under v0.0.3 scoring (the same play scores 400/400 under v0.0.4) |
 | `05-result-shared-390.png` | After sharing to comments + subscribing |
 | `06-leaderboard-390.png` | Daily + streak leaderboards |
 
@@ -58,14 +78,14 @@ Re-run them yourself: `npm run test`, `npm run test:types`, `npm run lint`,
 
 | Gate | Command | Result |
 |---|---|---|
-| Unit tests (engine) | `npm run test:unit` | **29/29 pass** — prices (bounds all 50 days, drift matches 3-day momentum, ±2% per net trade, caps), rotation (50 unique, split 17/17/16, offset 1 puts a playable market on Game #1, no dead day in games 1–14, all-falling market on Game #50), scoring (perfect reachable, single-good hold never < 100, max 400 only at wealth ≥ 200), streaks, share text, YesterdayPanel first-market date derived from the epoch |
-| Rotation | `npm run verify:rotation` | **PASS** — 50 unique markets, calm 17 / brisk 17 / wild 16, day 51 repeats day 1, playability: Game #1 has 2 rising goods (Tea +1.03%, Jade +1.28%), best solo hold 24/24/24/21/27/27/21/24/21/21/12/18/21/24 for games 1–14, no dead day |
-| Stub test (all API routes) | `npm run test:stub` | **63/63 assertions pass** — anonymous play (stateless + browser-id), pre-epoch guard, trade valid/rejected (no coins, no holding, no trades left), ring + settle, flair milestone day 3, scheduler exactly 1 post, menu + install trigger, share-comment + pinned comment, subscribe |
+| Unit tests (engine) | `npm run test:unit` | **30/30 pass** — prices (bounds all 50 days, drift matches 3-day momentum, ±2% per net trade, caps), rotation (50 unique, split 17/17/16, offset 1 puts a playable market on Game #1, no dead day in games 1–14, all-falling market on Game #50), scoring (v0.0.4 rebalance: every day scores above 0 solo, none reaches perfect alone, crowd reaches 112 on 41/50 days, max 400 at wealth ≥ 112), streaks, share text, YesterdayPanel first-market date derived from the epoch |
+| Rotation | `npm run verify:rotation` | **PASS** — 50 unique markets, calm 17 / brisk 17 / wild 16, day 51 repeats day 1, playability: Game #1 has 2 rising goods (Tea +1.03%, Jade +1.28%), best solo hold 200/200/200/175/225/225/175/200/175/175/100/150/175/200 for games 1–14, min 50 across all 50 days, no dead day; crowd-assisted perfect on Game #1 at wealth 120, 41/50 days reach 112 |
+| Stub test (all API routes) | `npm run test:stub` | **73/73 assertions pass** — anonymous play (stateless + browser-id), pre-epoch guard, trade valid/rejected (no coins, no holding, no trades left), ring + settle, flair milestone day 3, scheduler exactly 1 post, menu + install trigger, share-comment + pinned comment, subscribe, reinstall guard (post on Reddit + marker wiped → no second post; fresh day → exactly one post), remove-duplicate menu action (deletes only the duplicate, no-op afterwards) |
 | Types | `npm run test:types` | **clean** (tsc, 0 errors) |
 | Lint | `npm run lint` | **clean** (eslint, 0 errors) |
 | Build | `npm run build` | **complete** (vite, ~2s) |
-| Browser playtest | `node tools/qa-playtest.mjs` (QA script, see `tools/qa-playtest.mjs`) | **51/51 checks pass** — splash → board → 4 trades → ring → result → share → subscribe → leaderboards (390px) + ring-with-0-trades (Game #2) + 1920px desktop; 0 console errors, 0 failed requests, 0 external requests, no horizontal overflow at any step. The only page error in the run is the known local-only `ReferenceError: devvit is not defined` from the splash "Open the market" button (requestExpandedMode needs the Reddit runtime) — it must be confirmed on Reddit in the live playtest; see Limits. |
-| Played result | new Game #1 (2026-12-03, Brisk) | Bought Jade @ 60 → Tea @ 21 → Rice @ 8 → sold Jade @ 64 → rang the bell: **wealth 105, score 15/400**. Crowd path on the same day (proven live via the API): buy 1 Jade @ 60, 9 crowd buys push Jade to 80, ring: **wealth 120, score 160/400, PERFECT DAY** |
+| Browser playtest | `node tools/qa-playtest.mjs` (QA script, see `tools/qa-playtest.mjs`) | **51/51 checks pass** — splash → board → 4 trades → ring → result → share → subscribe → leaderboards (390px) + ring-with-0-trades (Game #2) + 1920px desktop; 0 console errors, 0 failed requests, 0 external requests, no horizontal overflow at any step. The only page error in the run is the known local-only `ReferenceError: devvit is not defined` from the splash "Open the market" button (requestExpandedMode needs the Reddit runtime) — confirmed working in the live Reddit playtest 3 Dec 15:20 WIB; see Limits. |
+| Played result | new Game #1 (2026-12-03, Brisk) | Bought Jade @ 60 → Tea @ 21 → Rice @ 8 → sold Jade @ 64 → rang the bell: **wealth 105, score 125/400**. Crowd path on the same day (proven live via the API): buy 1 Jade @ 60, 9 crowd buys push Jade to 80, ring: **wealth 120, score 400/400, PERFECT DAY** |
 
 ## Judging Highlights
 
@@ -149,18 +169,18 @@ Day #50 is 2027-01-21 (calm — the rotation's one all-falling market, see
 Limits); day #51 repeats day #1 exactly. The rotation is shifted by
 `ROTATION_OFFSET = 1` (`src/shared/game.ts`): Game #N plays cycle
 `N % 50`, so Game #1 plays cycle 1 (Brisk, Tea +1.03% / Jade +1.28%
-rising, best solo 24) instead of cycle 0 (all-falling, best solo 6).
+rising, best solo 200) instead of cycle 0 (all-falling, best solo 50).
 
 Simulated browser playtest (game #33, 2027-01-04, Wild, cycle 32): Jade open 72, drift
 +1.78%/step → after the demo buy + 9 crowd buys (10 steps, net +10) the live
 price reached 99; sold @ 99 (+27). Rice @ 10, Tea @ 13. Closing wealth 127,
-score 181/400, PERFECT DAY, streak 1. Under v0.0.3 the same market is
-game #32 (2027-01-03).
+score 400/400, PERFECT DAY, streak 1 (181/400 under v0.0.3 scoring).
+Under v0.0.3 the same market is game #32 (2027-01-03).
 
 New Game #1 browser playtest (2026-12-03, Brisk, `../playtest/shots-qa/`):
 Jade @ 60 → Tea @ 21 → Rice @ 8 → sell Jade @ 64 → ring at wealth 105,
-score 15/400. Crowd path on the same day: buy 1 Jade @ 60, 9 crowd buys
-push Jade to 80, ring at wealth 120, score 160/400, PERFECT DAY.
+score 125/400. Crowd path on the same day: buy 1 Jade @ 60, 9 crowd buys
+push Jade to 80, ring at wealth 120, score 400/400, PERFECT DAY.
 
 ## Limits (honest)
 
@@ -177,11 +197,12 @@ push Jade to 80, ring at wealth 120, score 160/400, PERFECT DAY.
   goods × 1–4 units, affordable sequences only); holding a spread can dip to 95 in the worst brute-forced case
   (game #39, 2027-01-10: Jade, Spice, Spice, Rice). The market is not risk-free.
 - **One day in the rotation is all-falling.** Cycle 0 has all six goods
-  falling (−1.68% to −1.99%/step), no rising good, best solo 6, and even
-  crowd-assisted play peaks at wealth 101 (score 3). It is NOT deleted —
+  falling (−1.68% to −1.99%/step), no rising good, best solo 50, and even
+  crowd-assisted play peaks at wealth 104 (score 100, no perfect — the
+  crowd model reaches 112 on 41/50 days, not this one). It is NOT deleted —
   the rotation offset puts it on Game #50 (2027-01-21), the last day of
   the cycle, after the contest (deadline 9 Dec) and judging (9–16 Dec).
-  Games 1–14 (3–16 Dec) all have a best solo score ≥ 12 and at least one
+  Games 1–14 (3–16 Dec) all have a best solo score ≥ 100 and at least one
   rising good on Game #1; this is enforced by `verify-rotation` check 8
   and by unit tests.
 - **Anonymous stateless trades move the market without purse persistence.**
@@ -193,13 +214,13 @@ push Jade to 80, ring at wealth 120, score 160/400, PERFECT DAY.
   router answers 200 with an UNSPECIFIED receipt (logged server-side) instead
   of a 500, so a local run stays at 0 console errors. In the real Reddit
   runtime the client succeeds and returns real receipts.
-- **Splash "Open the market" throws outside Reddit (local-only, likely
-  an artifact).** In the local playtest the splash button throws
+- **Splash "Open the market" throws outside Reddit (local-only).** In the local playtest the splash button throws
   `ReferenceError: devvit is not defined` (it calls `requestExpandedMode`,
   which needs the Reddit runtime). No code was changed for this: it cannot
   be proven a real bug from outside Reddit, and the same call works in the
-  real Devvit runtime by design. It MUST be confirmed in the live Reddit
-  playtest (parent, browser) — if the button fails there, it is a real P0.
+  real Devvit runtime by design. Confirmed working in the live Reddit
+  playtest 3 Dec 15:20 WIB — the game was entered from the post and played
+  end to end (4 trades, bell, share, streak 1).
 - **Elapsed time is client-reported.** The result screen shows the time from
   first trade to the bell as reported by the client; it is display-only and
   never affects score, rank, or streak.

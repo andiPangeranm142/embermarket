@@ -19,6 +19,7 @@
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createServer as createHttpServer } from 'node:http';
+import { readFileSync } from 'node:fs';
 
 const identityStore = new AsyncLocalStorage();
 
@@ -145,6 +146,38 @@ export const redis = {
 // --- reddit -----------------------------------------------------------------
 
 let commentCounter = 0;
+let postCounter = 0;
+/** Posts this stub process "created" (submitCustomPost calls), newest first. */
+const createdPosts = [];
+/** Post ids deleted via getPostById().delete() — gone from listings. */
+const deletedPostIds = new Set();
+
+/**
+ * Posts seeded from a file (EMBERMARKET_STUB_POSTS_FILE, JSON array of
+ * {id, title}) — the stub-test uses this to pretend a post already
+ * exists on Reddit, e.g. to simulate a reinstall after a Redis wipe.
+ * Missing/unreadable file = no seeded posts.
+ */
+const readSeededPosts = () => {
+  const file = process.env.EMBERMARKET_STUB_POSTS_FILE ?? '';
+  if (!file) {
+    return [];
+  }
+  try {
+    const parsed = JSON.parse(readFileSync(file, 'utf8'));
+    return Array.isArray(parsed)
+      ? parsed.filter(
+          (entry) =>
+            entry !== null &&
+            typeof entry === 'object' &&
+            typeof entry.id === 'string' &&
+            typeof entry.title === 'string'
+        )
+      : [];
+  } catch {
+    return [];
+  }
+};
 
 export const reddit = {
   getCurrentUsername: async () => 'DemoPlayer',
@@ -161,10 +194,32 @@ export const reddit = {
     };
   },
   submitCustomPost: async (args) => {
+    postCounter += 1;
+    const id = `demo-post-${postCounter}`;
     console.log(`[stub] submitCustomPost: ${args.title}`);
-    return { id: 'demo-post-1' };
+    createdPosts.unshift({ id, title: args.title });
+    return { id };
   },
   subscribeToCurrentSubreddit: async () => {
     console.log('[stub] subscribeToCurrentSubreddit');
   },
+  /**
+   * Newest posts in the subreddit: file-seeded posts first, then the
+   * posts this process created. Only the id + title the server reads.
+   * Deleted posts no longer appear, like on Reddit. Sync like the real
+   * SDK (getNewPosts returns a Listing; only .all() is async).
+   */
+  getNewPosts: () => {
+    const posts = [...readSeededPosts(), ...createdPosts].filter(
+      (post) => !deletedPostIds.has(post.id)
+    );
+    return { all: async () => posts };
+  },
+  getPostById: async (id) => ({
+    id,
+    delete: async () => {
+      console.log(`[stub] deletePost ${id}`);
+      deletedPostIds.add(id);
+    },
+  }),
 };

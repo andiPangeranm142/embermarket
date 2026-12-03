@@ -14,12 +14,16 @@
 //      buys -20..+20, every day, every good.
 //   7. The daily market is deterministic (same date, same market).
 //   8. Playability (QA P0, 3 Dec 2026): Game #1 has at least one rising
-//      good, and every day in the contest window (games 1–14, 3–16 Dec)
-//      has a best solo hold score above 0 — no dead day. The best solo
-//      hold is the max over all affordable buy-only sequences (up to 4
-//      trades), computed with the real engine (livePrice +
-//      scoreForWealth). The rotation offset (ROTATION_OFFSET = 1) is what
-//      puts the all-falling market on Game #50 instead of Game #1.
+//      good, and every day in the cycle has a best solo hold score above
+//      0 — no dead day. The best solo hold is the max over all affordable
+//      buy-only sequences (up to 4 trades), computed with the real engine
+//      (livePrice + scoreForWealth). The rotation offset (ROTATION_OFFSET
+//      = 1) is what puts the all-falling market on Game #50 instead of
+//      Game #1. Scoring rebalance (v0.0.4, 3 Dec 2026): 25 points per
+//      coin of profit, perfect at wealth 112 — so a good solo day scores
+//      200–225 and perfect needs the crowd (best solo wealth 109 < 112);
+//      the check also asserts the crowd model (buy 1 unit, 9 crowd buys)
+//      reaches 112 on Game #1 and on most days.
 
 import { register } from 'node:module';
 
@@ -29,6 +33,7 @@ const {
   DIFFICULTY_VOLATILITY,
   GOOD_IDS,
   GOODS,
+  PERFECT_WEALTH,
   ROTATION_DAYS,
   ROTATION_OFFSET,
   addDays,
@@ -242,6 +247,45 @@ for (let i = 0; i < 14; i++) {
     fail(`Game #${i + 1} (${dates[i]}): best solo hold score 0 — dead day in the contest window`);
   }
 }
+// All 50 days, not just the contest window: no dead day anywhere in the
+// cycle (v0.0.4 scoring fix — every day must score above 0 solo).
+let allDaysMinScore = Infinity;
+for (let i = 0; i < ROTATION_DAYS; i++) {
+  const score = bestSoloHoldScore(getDailyMarketSeed(dates[i]));
+  allDaysMinScore = Math.min(allDaysMinScore, score);
+  if (score === 0) {
+    fail(`Game #${i + 1} (${dates[i]}): best solo hold score 0 — dead day in the cycle`);
+  }
+}
+// Perfect needs the crowd: buy 1 unit at the open, the crowd buys 9 more
+// of the same good (10 steps, net +10). Game #1 must reach the perfect
+// threshold this way, and most days must too.
+const crowdBestFor = (market) => {
+  let best = 0;
+  for (const good of market.goods) {
+    const finalPrice = livePrice({
+      open: good.open,
+      driftPerStep: good.driftPerStep,
+      steps: 10,
+      netBuys: 10,
+    });
+    best = Math.max(best, 100 - good.open + finalPrice);
+  }
+  return best;
+};
+const day1CrowdBest = crowdBestFor(day1);
+if (day1CrowdBest < PERFECT_WEALTH) {
+  fail(`Game #1 (${dates[0]}): crowd-assisted best wealth ${day1CrowdBest} below perfect ${PERFECT_WEALTH}`);
+}
+let crowdReachingDays = 0;
+for (let i = 0; i < ROTATION_DAYS; i++) {
+  if (crowdBestFor(getDailyMarketSeed(dates[i])) >= PERFECT_WEALTH) {
+    crowdReachingDays += 1;
+  }
+}
+if (crowdReachingDays < 40) {
+  fail(`Only ${crowdReachingDays}/50 days reach perfect with the crowd — expected at least 40`);
+}
 // The all-falling market (cycle 0) must sit at the end of the cycle,
 // Game #50, not on the demo day: it has no rising good by construction.
 const deadDay = getDailyMarketSeed(dates[49]);
@@ -281,6 +325,8 @@ for (let i = 0; i < 14; i++) {
   console.log(`  #${String(i + 1).padStart(2, '0')} ${dates[i]} best solo ${windowScores[i]}`);
 }
 console.log(`  All-falling market sits on Game #50 (${dates[49]}), best solo ${bestSoloHoldScore(deadDay)}`);
+console.log(`  Best solo hold score across all 50 days: min ${allDaysMinScore} (no dead day)`);
+console.log(`  Crowd-assisted perfect (buy 1, crowd buys 9): Game #1 reaches wealth ${day1CrowdBest} (perfect ≥ ${PERFECT_WEALTH}); ${crowdReachingDays}/50 days reach it`);
 
 if (errors.length > 0) {
   console.log(`\nFAIL — ${errors.length} error(s):`);
