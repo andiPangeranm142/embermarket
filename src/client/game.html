@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en" class="h-full">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Embermarket — The Daily Night Market</title>
+    <style>
+      /* Pre-mount placeholder: plain CSS on purpose — Tailwind loads with
+         the JS bundle, so it cannot style this. React replaces #root's
+         children when it mounts. */
+      .embermarket-boot {
+        display: flex;
+        min-height: 100vh;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        background: #fbf3e2;
+        color: #2b2118;
+        font-family: Georgia, 'Times New Roman', serif;
+        text-align: center;
+        padding: 24px;
+      }
+      .embermarket-boot h1 {
+        margin: 0;
+        font-size: 28px;
+        font-weight: 700;
+        letter-spacing: 0.18em;
+      }
+      .embermarket-boot p {
+        margin: 0;
+        font-size: 16px;
+        font-style: italic;
+        color: #6b5b45;
+      }
+      .embermarket-spinner {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        border: 4px solid #e4d3a8;
+        border-top-color: #c8401f;
+        animation: embermarket-spin 1s linear infinite;
+      }
+      @keyframes embermarket-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+    </style>
+  </head>
+  <body class="h-full">
+    <div id="root" class="h-full">
+      <div class="embermarket-boot">
+        <h1>EMBERMARKET</h1>
+        <div class="embermarket-spinner" aria-hidden="true"></div>
+        <p>Opening the market&hellip;</p>
+      </div>
+    </div>
+    <script type="module" src="game.tsx"></script>
+  </body>
+</html>
