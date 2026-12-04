@@ -147,7 +147,7 @@ the counters are the market.
 | Pinned discussion comment per post; shares post as its children | Done |
 | Subscribe button (daily reminders) | **Removed in v0.0.5** — the button failed live twice with `permission not granted for [SUBSCRIBE_TO_SUBREDDIT]` (the install's platform-side grant was stale even though `devvit.json` declares it); re-installing to re-grant would have wiped Game #1 data, so the button was removed from the UI instead. The `/api/subscribe` route stays in the server, unused by the client. |
 | Anonymous play (leaderboard as "Anonymous", no streak/flair) | Done |
-| Devvit Journeys (appReady / start / progress / end, once-guards) | Done |
+| Devvit Journeys (appReady / start / progress / end, once-guards) | Done — **v0.0.6 (4 Dec 2026):** added `permissions.journeys: true` to `devvit.json` (telemetry was denied live 7× on 4 Dec 08:06–08:08 WIB because the permission was missing); version-update install, no uninstall, Redis data intact. |
 | Scheduler: daily post 00:00 UTC; on-install trigger (pre-epoch guarded) | Done |
 | Sound (coin chime + bell) | **Cut** — removed for the 3 Dec same-day schedule (see Limits) |
 | "How to play" overlay | **Cut to 3 static lines** under the board (see Limits) |
