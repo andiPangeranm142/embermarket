@@ -35,6 +35,7 @@ import {
 } from '../lib/api';
 import { formatDate } from '../lib/format';
 import { notify } from '../lib/notify';
+import { playBellChime, playTradeTick, prepareSound } from '../lib/sound';
 import {
   reportAppReady,
   reportGameEnd,
@@ -131,6 +132,9 @@ export const App = () => {
         startedAtRef.current = Date.now();
         reportGameStart();
       }
+      // Warm the audio context inside the tap gesture so the tick can
+      // play after the async trade round trip.
+      prepareSound();
       setTradingGood(good);
       setTradeError('');
       busyRef.current = true;
@@ -166,6 +170,7 @@ export const App = () => {
                 mood: response.mood,
               }
         );
+        playTradeTick();
         reportProgress(response.tradesUsed / TRADES_PER_DAY, 'trade', `${side}_${good}`);
         notify(
           side === 'buy'
@@ -191,6 +196,9 @@ export const App = () => {
     setRinging(true);
     setRingError('');
     busyRef.current = true;
+    // Warm the audio context inside the tap gesture so the chime can
+    // play after the async ring round trip.
+    prepareSound();
     try {
       const elapsedMs =
         startedAtRef.current === undefined
@@ -203,6 +211,7 @@ export const App = () => {
         elapsedMs,
         anonId: getAnonId(),
       });
+      playBellChime();
       if (!journeyEndedRef.current) {
         journeyEndedRef.current = true;
         reportGameEnd(response.perfect, response.score);

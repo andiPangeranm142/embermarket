@@ -149,7 +149,7 @@ the counters are the market.
 | Anonymous play (leaderboard as "Anonymous", no streak/flair) | Done |
 | Devvit Journeys (appReady / start / progress / end, once-guards) | Done — **v0.0.6 (4 Dec 2026):** added `permissions.journeys: true` to `devvit.json` (telemetry was denied live 7× on 4 Dec 08:06–08:08 WIB because the permission was missing); version-update install, no uninstall, Redis data intact. |
 | Scheduler: daily post 00:00 UTC; on-install trigger (pre-epoch guarded) | Done |
-| Sound (coin chime + bell) | **Cut** — removed for the 3 Dec same-day schedule (see Limits) |
+| Sound (trade tick + bell chime) | Done — **v0.0.7 (6 Dec 2026):** file-free WebAudio synth (`src/client/lib/sound.ts`, ported from Aurelia's pattern): three-note bell chime on ring, soft tick on a completed trade; gesture-only, every failure falls back to silence. Restores the sound cut on 3 Dec. |
 | "How to play" overlay | **Cut to 3 static lines** under the board (see Limits) |
 
 ## Demo data
@@ -193,9 +193,10 @@ push Jade to 80, ring at wealth 120, score 400/400, PERFECT DAY.
   removed from the result screen instead; the `/api/subscribe` route
   stays in the server, unused. The result card still covers the
   re-engagement loop (stats, streak, share to the pinned thread).
-- **Sound was cut.** No coin chime, no bell sound — the 3 Dec same-day
-  schedule (build → submit in one day, direct order from the developer) left
-  no room to record and QA audio. The bell is visual only.
+- **Sound was cut on 3 Dec, restored in v0.0.7 (6 Dec 2026).** No audio
+  files: a WebAudio synth bell chime on ring plus a soft tick on a
+  completed trade (`src/client/lib/sound.ts`); gesture-only, failures
+  fall back to silence.
 - **"How to play" is 3 static lines**, not an overlay — same reason.
 - **The tape is read-modify-write.** Devvit's Redis client has no list
   commands, so the last-20 tape is a JSON string; under simultaneous trades a
